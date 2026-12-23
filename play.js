@@ -6,11 +6,12 @@ const boost = () => Math.min(2, 1 + .1 * Math.floor(stats().now / 3));
 const BASE = [20, 30, 50, 60], SWEEP = 50;
 const aim = (g, lv) => ({ reflex: Math.max(330, 480 - lv * 10), hold: Math.min(45, 15 + lv * 2), good: Math.max(40, 75 - lv * 3), sprint: Math.min(110, 40 + lv * 4), phone: Math.min(30, 10 + lv) })[g];
 
+const likes = () => [...new Set(S.goals.flatMap(g => (GOALS.find(x => x[0] === g) || [, , , []])[3]))];
 /* The same three for everyone's day: fixed by the date, then tuned to your level and what you're moving towards. */
 function todaySet() {
   const k = today(), dn = dayNum(k); if (!S.set || S.set.day !== k) { S.set = { day: k, lv: stats().lv, swap: 0 }; save(); }
   const low = lowDay(), make = (o, i) => ({ ...o, slot: i, pts: BASE[i], n: aim(o.g, S.set.lv), d: (o.d || '').replace('{n}', aim(o.g, S.set.lv)) });
-  const like = (FOCUS[S.focus] || [0, []])[1], lean = like.length && hash(k + S.set.swap + 'lean') % 10 < 6, pool = lean ? MOVES.filter(m => like.includes(m[0])) : MOVES, mv = pool[(hash(k + 'mv') + S.set.swap * 7) % pool.length], mins = parseInt(mv[2]);
+  const like = likes(), lean = like.length && hash(k + S.set.swap + 'lean') % 10 < 6, pool = lean ? MOVES.filter(m => like.includes(m[0])) : MOVES, mv = pool[(hash(k + 'mv') + S.set.swap * 7) % pool.length], mins = parseInt(mv[2]);
   const L = low ? GENTLE.map(make) : [make(WARM[dn % WARM.length], 0), make({ g: 'move', t: mv[1], m: mv[1], s: Math.max(180, mins * 120), d: `Done inside ${Math.max(3, mins * 2)} minutes.`, k: mv[0], twice: mv[3], swap: 1 }, 1), make(PUSH[dn % PUSH.length], 2)];
   const sp = special(k, country()); if (sp) L.push(make({ g: 'move', t: sp[0], m: sp[1], d: sp[1], sp: 1 }, 3));
   return L.map(c => ({ ...c, done: S.plays.find(p => p.day === k && p.slot === c.slot) }));
@@ -39,7 +40,7 @@ function play(c, tries = 1) {
 function actions(L, A) { const old = $('.act', L); old && old.remove(); const d = document.createElement('div'); d.className = 'act'; d.innerHTML = A.map((a, i) => `<button class="btn ${a[2] || 'big'}" data-i="${i}">${a[0]}</button>`).join(''); d.onclick = e => { const b = e.target.closest('[data-i]'); b && A[+b.dataset.i][1](); }; ($('.flow', L) || $('.mvn', L)).append(d); $('button', d).focus({ preventScroll: true }); }
 function bank(c, tries, slow) {
   const pts = Math.round(c.pts * boost() * (slow ? .5 : 1)), k = today(); S.plays.push({ id: uid(), ts: Date.now(), day: k, slot: c.slot, g: c.g, t: c.t, pts, tries });
-  S.sweepNew = false; if ([0, 1, 2].every(i => S.plays.some(p => p.day === k && p.slot === i)) && !swept()) { S.plays.push({ id: uid(), ts: Date.now(), day: k, slot: 'sweep', pts: SWEEP }); S.sweepNew = true; } save(); active(); return pts;
+  JUST = c.slot; S.sweepNew = false; if ([0, 1, 2].every(i => S.plays.some(p => p.day === k && p.slot === i)) && !swept()) { S.plays.push({ id: uid(), ts: Date.now(), day: k, slot: 'sweep', pts: SWEEP }); S.sweepNew = true; } save(); active(); return pts;
 }
 function resultScreen(L, box, pts, line, cols) {
   tone('done'); buzz([30, 40, 60]); FX.burst(innerWidth / 2, innerHeight * .38, 100, cols || [OR, OR, BONE]);
@@ -120,6 +121,7 @@ function moveNow(m, at) { // {text, kind, src, twice, secs: clock, ch: challenge
 
 /* ---------- Habits ---------- */
 const HIDEAS = [['Drink water', 6], ['Get outside', 1], ['Read ten pages', 1], ['Move my body', 1], ['Message a mate', 1], ['No phone in bed', 1], ['Tidy one thing', 1], ['Work on the dream', 1]];
+const goalHabits = () => S.goals.flatMap(g => (GOALS.find(x => x[0] === g) || [, , , , []])[4]);
 const hDone = (k, id) => (S.hlog[k] || {})[id] || 0, hDue = (h, k) => h.days.includes(D(k).getDay()) && k >= h.from, hFull = (h, k) => hDone(k, h.id) >= h.goal;
 const RC = 2 * Math.PI * 15;
 const hRing = (h, k) => { const p = Math.min(1, hDone(k, h.id) / h.goal), f = p >= 1; return `<svg viewBox="0 0 36 36" class="hr${f ? ' f' : ''}"><circle cx="18" cy="18" r="15"/><circle class="p" cx="18" cy="18" r="15" stroke-dasharray="${RC}" stroke-dashoffset="${RC * (1 - p)}" transform="rotate(-90 18 18)"/><circle class="c" cx="18" cy="18" r="${f ? 17 : 0}"/><path class="t" d="M11.500 18.500l4.500 4.500 8.500-9.500"/></svg>`; };
@@ -129,11 +131,11 @@ function tickHabit(id) {
   const now = hFull(h, k), li = $(`.hab[data-id="${id}"]`), old = $('.hr', li), tmp = document.createElement('div'); tmp.innerHTML = hRow(h); const nw = tmp.firstChild;
   /* change the ring in place so it can animate */
   const p = Math.min(1, hDone(k, id) / h.goal); $('.p', old).style.strokeDashoffset = RC * (1 - p); old.classList.toggle('f', now); $('.c', old).setAttribute('r', now ? 17 : 0); $('.hn', li).innerHTML = $('.hn', nw).innerHTML; $('.hw', li).innerHTML = $('.hw', nw).innerHTML; const e = $('.hc em', li); e && e.remove(); const ne = $('.hc em', nw); ne && $('.hc', li).append(ne); $('.hc', li).setAttribute('aria-label', $('.hc', nw).getAttribute('aria-label'));
-  tone(now ? 'step' : 'tap'); buzz(now ? [12, 30, 18] : 8); head(); if (now) { const b = old.getBoundingClientRect(), due = S.habits.filter(x => hDue(x, k)); FX.burst(b.left + b.width / 2, b.top + b.height / 2, due.every(x => hFull(x, k)) ? 34 : 12, [OR], due.every(x => hFull(x, k)) ? .65 : .35); const nm = prizes(); nm.length && setTimeout(() => celebrate(nm), 500); }
+  tone(now ? 'step' : 'pop'); buzz(now ? [12, 30, 18] : 8); { const r = old.getBoundingClientRect(); FLY = [r.left + r.width / 2, r.top + r.height / 2]; } head(); hero && (now ? hero.hop(.07) : hero.poke(.8)); if (now) { const b = old.getBoundingClientRect(), due = S.habits.filter(x => hDue(x, k)); FX.burst(b.left + b.width / 2, b.top + b.height / 2, due.every(x => hFull(x, k)) ? 34 : 12, [OR], due.every(x => hFull(x, k)) ? .65 : .35); const nm = prizes(); nm.length && setTimeout(() => celebrate(nm), 500); }
 }
 function editHabit(h) {
   let days = h ? [...h.days] : [0, 1, 2, 3, 4, 5, 6], goal = h ? h.goal : 1; const DN = [1, 2, 3, 4, 5, 6, 0];
-  const L = sheet(h ? 'Edit habit' : 'New habit', `<input id="hn1" class="in" maxlength="40" placeholder="What do you want to keep doing?" value="${h ? esc(h.name) : ''}" aria-label="Habit name">${h ? '' : `<div class="fl in1">${HIDEAS.filter(i => !S.habits.some(x => x.name === i[0])).map(i => `<button class="chip" data-g="${i[1]}">${i[0]}</button>`).join('')}</div>`}<div class="grp"><div class="gr1"><span>Times a day</span><div class="stp"><button id="hm1" aria-label="Fewer">−</button><b id="hg">${goal}</b><button id="hp1" aria-label="More">+</button></div></div><div class="gr1 col"><span>On these days</span><div class="dys">${DN.map(d => `<button data-d="${d}" aria-pressed="${days.includes(d)}" aria-label="${new Date(2024, 0, 7 + d).toLocaleDateString(loc(), { weekday: 'long' })}">${new Date(2024, 0, 7 + d).toLocaleDateString(loc(), { weekday: 'narrow' })}</button>`).join('')}</div></div></div><button class="btn big" id="hs1">${h ? 'Save' : 'Add habit'}</button>${h ? '<button class="btn t" id="hd1">Delete habit</button>' : ''}`), i = $('#hn1', L);
+  const L = sheet(h ? 'Edit habit' : 'New habit', `<input id="hn1" class="in" maxlength="40" placeholder="What do you want to keep doing?" value="${h ? esc(h.name) : ''}" aria-label="Habit name">${h ? '' : `<div class="fl in1">${goalHabits().concat(HIDEAS).filter((i, n, A) => !S.habits.some(x => x.name === i[0]) && A.findIndex(y => y[0] === i[0]) === n).map(i => `<button class="chip" data-g="${i[1]}">${i[0]}</button>`).join('')}</div>`}<div class="grp"><div class="gr1"><span>Times a day</span><div class="stp"><button id="hm1" aria-label="Fewer">−</button><b id="hg">${goal}</b><button id="hp1" aria-label="More">+</button></div></div><div class="gr1 col"><span>On these days</span><div class="dys">${DN.map(d => `<button data-d="${d}" aria-pressed="${days.includes(d)}" aria-label="${new Date(2024, 0, 7 + d).toLocaleDateString(loc(), { weekday: 'long' })}">${new Date(2024, 0, 7 + d).toLocaleDateString(loc(), { weekday: 'narrow' })}</button>`).join('')}</div></div></div><button class="btn big" id="hs1">${h ? 'Save' : 'Add habit'}</button>${h ? '<button class="btn t" id="hd1">Delete habit</button>' : ''}`), i = $('#hn1', L);
   $$('.in1 .chip', L).forEach(c => c.onclick = () => { i.value = c.textContent; goal = +c.dataset.g; $('#hg', L).textContent = goal; $$('.in1 .chip', L).forEach(x => x.setAttribute('aria-pressed', x === c)); tone('tap'); });
   const g = n => { goal = Math.max(1, Math.min(12, goal + n)); $('#hg', L).textContent = goal; tone('tick'); buzz(6); }; $('#hm1', L).onclick = () => g(-1); $('#hp1', L).onclick = () => g(1);
   $$('.dys button', L).forEach(b => b.onclick = () => { const d = +b.dataset.d; if (days.includes(d) && days.length === 1) return; days = days.includes(d) ? days.filter(x => x !== d) : [...days, d]; b.setAttribute('aria-pressed', days.includes(d)); tone('tap'); });

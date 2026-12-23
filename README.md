@@ -11,6 +11,14 @@ A free daily journal that gets you moving before the overthinking kicks in. No a
 Open `content.js`. Every prompt, move, stretch, line, milestone and help line is there, one per line.
 After any change, open `sw.js` and bump the number in `V` (for example `mntl-daily-2`) so phones pick up the new version.
 
+## AI replies
+
+Off on the public site until MNTL. sets up its own server. `ai-server.js` has the steps at the top. When it's running, put its address in `AI_URL` at the top of `ai.js`.
+
+- The rules the AI writes under are `RULES` in `ai.js`. `ai-server.js` holds its own copy: change both.
+- Anything that sounds unsafe is stopped on the person's device and never sent. Answers that break a rule are thrown away and a line MNTL. wrote is used instead.
+- Never put an API key in any file here. This repository is public.
+
 ## Before sharing it widely
 
 - `index.html` has a `noindex` tag so search engines skip it. Delete that line when you're ready to be found.

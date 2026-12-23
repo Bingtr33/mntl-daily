@@ -13,6 +13,14 @@ const BODY = [
   { sag: -.08, wide: -.07, wob: .042, sp: 2.4, hop: .13, sz: 1.08, li: 1.1 }
 ];
 
+/* Where the light and the dot lean: towards a mouse, or with the tilt of the phone. */
+const LOOK = { x: 0, y: 0 };
+addEventListener('pointermove', e => { if (e.pointerType === 'mouse') { LOOK.x = e.clientX / innerWidth * 2 - 1; LOOK.y = e.clientY / innerHeight * 2 - 1; } }, { passive: true });
+let tilt0 = null;
+function onTilt(e) { if (e.gamma == null) return; if (!tilt0) tilt0 = [e.beta, e.gamma]; tilt0[0] += (e.beta - tilt0[0]) * .01; tilt0[1] += (e.gamma - tilt0[1]) * .01; LOOK.x = Math.max(-1, Math.min(1, (e.gamma - tilt0[1]) / 22)); LOOK.y = Math.max(-1, Math.min(1, (e.beta - tilt0[0]) / 22)); }
+if (!(window.DeviceOrientationEvent && DeviceOrientationEvent.requestPermission)) addEventListener('deviceorientation', onTilt, { passive: true });
+const askTilt = () => { try { if (DeviceOrientationEvent.requestPermission) DeviceOrientationEvent.requestPermission().then(r => r === 'granted' && addEventListener('deviceorientation', onTilt, { passive: true })).catch(() => { }); } catch { } };
+
 class Dot {
   /* o: {r: radius as a share of the box, color, week: [bool x7], hold: fn, ring} */
   constructor(cv, o = {}) {
@@ -20,7 +28,7 @@ class Dot {
     this.n = 56; this.p = Array.from({ length: this.n }, () => ({ d: 0, v: 0 }));
     this.b = { ...BODY[2] }; this.to = { ...BODY[2] };
     this.scale = 1; this.scaleTo = 1; this.ease = .08;
-    this.held = 0; this.sq = this.sv = 0; this.glow = 0; this.down = false; this.px = this.py = 0; this.tx = this.ty = 0;
+    this.held = 0; this.sq = this.sv = 0; this.glow = 0; this.lx = this.ly = this.ax = this.ay = 0; this.next = 4 + Math.random() * 4; this.hopv = 0; this.hopy = 0; this.down = false; this.px = this.py = 0; this.tx = this.ty = 0;
     this.color = o.color || OR; this.t = Math.random() * 9; this.last = 0; this.dead = false; this.rip = [];
     this.ro = new ResizeObserver(() => this.size()); this.ro.observe(cv);
     this.io = new IntersectionObserver(e => { this.vis = e[0].isIntersecting; this.vis && this.kick(); }); this.io.observe(cv);
@@ -35,6 +43,7 @@ class Dot {
   }
   mood(i) { this.to = { ...BODY[i] }; this.poke(.5); }
   poke(f = 1) { this.sv += .022 * f; this.p.forEach((q, i) => { q.v += Math.sin(i / this.n * Math.PI * 6 + this.t) * .02 * f; }); this.kick(); }
+  hop(v = .06) { this.hopv += v; this.sv -= v * .35; this.kick(); }
   /* press at a point, relative to the centre */
   press(x, y) { this.down = true; this.px = x; this.py = y; this.rip.push(0); this.kick(); }
   drag(x, y) { this.px = x; this.py = y; }
@@ -67,6 +76,9 @@ class Dot {
     this.glow += ((this.down ? 1 : 0) - this.glow) * .1 * f;
     const k = this.down ? .1 : 0;
     this.tx += (this.px * k - this.tx) * .12 * f; this.ty += (this.py * k - this.ty) * .12 * f;
+    this.ax += (LOOK.x - this.ax) * .07 * f; this.ay += (LOOK.y - this.ay) * .07 * f;
+    if (this.o.alive && !this.down) { this.next -= dt; if (this.next < 0) { this.next = 4 + Math.random() * 6; Math.random() < .5 ? this.hop(.05) : this.poke(1.1); } }
+    this.hopv += (-this.hopy * .09 - this.hopv * .13) * f; this.hopy += this.hopv * f;
     this.rip = this.rip.map(v => v + dt * .9).filter(v => v < 1);
     this.draw();
     if (!RM.matches || this.down || this.held || Math.abs(this.scale - this.scaleTo) > .002) this.raf = requestAnimationFrame(t => this.step(t));
@@ -81,7 +93,7 @@ class Dot {
     const { c, w, h, R, b, t } = this; if (!w) return;
     c.clearRect(0, 0, w, h);
     const hop = Math.abs(Math.sin(t * 1.25)) * b.hop, land = b.hop ? Math.pow(1 - Math.abs(Math.sin(t * 1.25)), 3) * b.hop * 1.1 : 0;
-    const s = this.scale * b.sz * (1 + Math.sin(t * .9) * .012), cx = w / 2 + this.tx, cy = h / 2 + this.ty - hop * R + (b.sag > 0 ? b.sag * R * .16 : 0);
+    const s = this.scale * b.sz * (1 + Math.sin(t * .9) * .012), cx = w / 2 + this.tx + this.ax * R * .06, cy = h / 2 + this.ty + this.ay * R * .05 - (hop + this.hopy) * R + (b.sag > 0 ? b.sag * R * .16 : 0);
     const sx = s * (1 + b.wide * .5 + land), sy = s * (1 - b.wide * .55 - land);
     this.cx = cx; this.cy = cy;
     const st = this.o.week, tilt = -.38, sats = [], skin = this.o.skin ?? (S.skin || 0);
@@ -97,7 +109,7 @@ class Dot {
     this.rip.forEach(v => { c.strokeStyle = this.color; c.globalAlpha = (1 - v) * .5; c.lineWidth = 2; c.beginPath(); c.arc(cx, cy, R * s * (1 + v * .7), 0, 7); c.stroke(); c.globalAlpha = 1; });
     sat(false);
     let img = null;
-    if (!flat) { if (st) { const keep = c.globalAlpha; c.globalAlpha = 0; sat(true); c.globalAlpha = keep; } img = GL3.draw({ w, h, R, t, sx: sx * (1 + this.sq * .5), sy: sy * (1 - this.sq * .35), sag: b.sag, wob: b.wob, dent: Math.max(0, this.sq) * 1.9, pt: [Math.max(-.7, Math.min(.7, this.px / R)), Math.max(-.7, Math.min(.7, this.py / R))], ox: (cx - w / 2) / R, oy: (cy - h / 2) / R, sats, skin, li: b.li }); }
+    if (!flat) { if (st) { const keep = c.globalAlpha; c.globalAlpha = 0; sat(true); c.globalAlpha = keep; } img = GL3.draw({ w, h, R, t, sx: sx * (1 + this.sq * .5), sy: sy * (1 - this.sq * .35), sag: b.sag, wob: b.wob, dent: Math.max(0, this.sq) * 1.9, pt: [Math.max(-.7, Math.min(.7, this.px / R)), Math.max(-.7, Math.min(.7, this.py / R))], ox: (cx - w / 2) / R, oy: (cy - h / 2) / R, sats, skin, li: b.li, lk: [this.ax, this.ay] }); }
     if (img) { c.imageSmoothingQuality = 'high'; c.drawImage(img, 0, 0, w, h); } else {
       if (!flat && st) { flat = true; sat(false); }
       const P = this.p.map((q, i) => { const a = i / this.n * Math.PI * 2, r = R * (this.rad(a) + q.d); return [cx + Math.cos(a) * r * sx, cy + Math.sin(a) * r * sy]; });
@@ -188,7 +200,7 @@ function assemble(cv, m, ink) {
 }
 
 /* ---------- Sound and touch, made on the spot ---------- */
-let AC = null;
+let AC = null, coinN = 0;
 function unlockAudio() { try { if (S.sound) { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); AC.resume(); } } catch { } }
 function tone(k) {
   try {
@@ -196,10 +208,18 @@ function tone(k) {
     const go = (f, at, len, vol, type = 'sine', to) => { const o = AC.createOscillator(), g = AC.createGain(), t = AC.currentTime + at; o.type = type; o.frequency.setValueAtTime(f, t); to && o.frequency.exponentialRampToValueAtTime(to, t + len); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + .015); g.gain.exponentialRampToValueAtTime(.0001, t + len); o.connect(g).connect(AC.destination); o.start(t); o.stop(t + len + .02); };
     ({
       press: () => go(150, 0, .9, .05, 'sine', 320), tick: () => go(190, 0, .12, .12, 'triangle', 120), go: () => { go(262, 0, .3, .1, 'triangle'); go(523, .08, .5, .1); },
-      tap: () => go(420, 0, .07, .04), step: () => { go(330, 0, .14, .05); go(440, .06, .2, .05); },
+      tap: () => go(380 + Math.random() * 90, 0, .07, .04), pop: () => go(300 + Math.random() * 260, 0, .11, .07, 'sine', 700), coin: () => { const n = coinN++ % 8; go(523 * Math.pow(2, [0, 2, 4, 5, 7, 9, 11, 12][n] / 12), 0, .16, .045); }, step: () => { go(330, 0, .14, .05); go(440, .06, .2, .05); },
       done: () => [262, 330, 392, 523].forEach((f, i) => go(f, i * .09, .7, .07)), mile: () => [196, 262, 330, 392, 523, 659].forEach((f, i) => go(f, i * .1, 1.2, .06)),
       in: () => { go(174, 0, 4, .045, 'sine', 262); go(131, 0, 4.2, .03, 'sine', 196); go(87, 0, 4.4, .04); }, out: () => { go(262, 0, 5.8, .045, 'sine', 174); go(196, 0, 5.8, .03, 'sine', 131); go(87, 0, 6, .04); }
     })[k]();
   } catch { }
 }
-function buzz(p) { try { S.haptic && navigator.vibrate && navigator.vibrate(p); } catch { } }
+/* Android vibrates. iPhones don't let web pages vibrate, but a hidden switch gives the same small tick the system uses. */
+let tapSw = null;
+function buzz(p) {
+  try {
+    if (!S.haptic) return; if (navigator.vibrate) return void navigator.vibrate(p); if (!iOS) return;
+    if (!tapSw) { tapSw = document.createElement('label'); tapSw.setAttribute('aria-hidden', 'true'); tapSw.style.cssText = 'position:fixed;left:-99px;top:0;width:1px;height:1px;overflow:hidden;opacity:0;pointer-events:none'; tapSw.innerHTML = '<input type="checkbox" switch tabindex="-1">'; document.body.append(tapSw); }
+    const A = Array.isArray(p) ? p : [p]; let t = 0; A.forEach((ms, i) => { if (i % 2 === 0) t ? setTimeout(() => tapSw.click(), t) : tapSw.click(); t += ms; });
+  } catch { }
+}

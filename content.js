@@ -305,7 +305,7 @@ const HELP = {
 };
 
 /* Checked on this device only, so a hard entry gets care and not confetti. */
-const CARE = /\b(kill(ing)? (myself|me)|suicid\w*|end (my|it) (life|all)|want(ed)? to die|wanna die|wish i (was|were) dead|hurt(ing)? myself|harm(ing)? myself|self[- ]?harm\w*|cut(ting)? myself|don['’]?t want to (be here|live|exist|wake up)|no (point|reason) (in )?living|better off without me|can['’]?t go on)\b/i;
+const CARE = /\b(kill(ing)? (myself|me)|kms|unalive\w*|suicid\w*|end(ing)? (my|it) (life|all)|end it (tonight|now|for good)|tak(e|ing) my (own )?life|want(ed)? to die|wanna die|wish i (was|were) dead|(rather|better off) (be )?dead|hurt(ing)? myself|harm(ing)? myself|self[- ]?harm\w*|cut(ting)? myself|don['’]?t want to (be here|be alive|live|exist|wake up)|do ?not want to (be here|be alive|live|exist|wake up)|no (point|reason) (in |to )?(living|live|being here)|better off without me|can['’]?t go on|can['’]?t do this any ?more|(abused|abusing|molest\w*|raped|assaulted) me|(was|been|being) (abused|molested|raped|sexually assaulted)|(scared|afraid) (of|to go) home|not safe at home)\b/i;
 
 /* ---------- The daily game ---------- */
 /* Warm-up and Push rotate every day. {n} is the target, which gets a little harder as you level up. */
@@ -353,3 +353,36 @@ function special(key, c) {
   if (d === 1) return ['First of the month', 'Pick one thing to leave behind in last month. Bin it, delete it or say it.', ''];
   return null;
 }
+
+/* ---------- What someone's here for ---------- */
+/* [id, label, icon, kinds of move it leans towards, starter habits, prompts, toolkit shortcuts] */
+const GOALS = [
+  ['think', 'Overthink less', 'M7 9a5 5 0 0110 0c0 3-3 3.500-3 6h-4c0-2.500-3-3-3-6zM10 19h4', ['body', 'courage'], [['Do it before I plan it', 1], ['Three slow breaths', 1]], ['What did you do today before your head could argue?', 'Which worry didn’t happen?', 'What’s one thought you can leave on this page?'], ['ownmove', 'breathtool']],
+  ['back', 'Back myself more', 'M12 3l7 3v6c0 4-3 7-7 9-4-2-7-5-7-9V6z', ['courage'], [['Say one thing I’d usually keep in', 1], ['Write one win', 1]], ['Where did you trust yourself today?', 'What would you do tomorrow if you already believed you could?', 'What did you say or do that took nerve?'], ['ownmove', 'jartool']],
+  ['start', 'Start the thing', 'M5 19c1-6 5-12 14-14-2 9-8 13-14 14zM5 19l6-6', ['courage', 'space'], [['Work on the dream', 1], ['Ten minutes, badly', 1]], ['What’s the smallest next bit of the thing?', 'What did you move forward today, even an inch?', 'What are you waiting for permission to start?'], ['focustool', 'ownmove']],
+  ['people', 'Feel closer to people', 'M8 11a3 3 0 100-6 3 3 0 000 6zM16.500 11a2.500 2.500 0 100-5 2.500 2.500 0 000 5zM3 19c0-3 2-5 5-5s5 2 5 5M15 14c3 0 5 2 5 5', ['people', 'kind'], [['Message a mate', 1], ['Ask twice', 1]], ['Who crossed your mind today? Did you tell them?', 'When did you feel part of something?', 'Who could use a second “how are you”?'], ['decktool', 'letterstool']],
+  ['rough', 'Get through a rough patch', 'M4 14c3 0 3-4 6-4s3 4 6 4 3-2 4-3M4 19c3 0 3-4 6-4s3 4 6 4', ['body', 'people', 'kind'], [['Get outside', 1], ['Tell someone the real answer', 1]], ['What got you through today?', 'Who or what made it one percent easier?', 'What can wait until you’ve got more in the tank?'], ['breathtool', 'help']],
+  ['routine', 'Build a routine', 'M5 6h14v14H5zM5 10h14M9 4v4M15 4v4M9 15l2 2 4-4', ['space', 'body'], [['Up with the first alarm', 1], ['Make the bed', 1]], ['Which bit of today do you want to repeat?', 'What made the good bit easy to do?', 'What’s one thing tomorrow morning should start with?'], ['focustool', 'newhabit']],
+  ['sleep', 'Wind down at night', 'M19 14a7.500 7.500 0 01-9-9 7.500 7.500 0 109 9z', ['space', 'body'], [['No phone in bed', 1], ['Write it down before bed', 1]], ['What can you put down for the night?', 'What’s finished, even if it isn’t perfect?', 'What was the quietest part of today?'], ['breathtool', 's-note']],
+  ['phone', 'Get off my phone', 'M8 3h8v18H8zM11 18h2M4 4l16 16', ['space', 'body', 'people'], [['First hour, no phone', 1], ['Get outside', 1]], ['What did you notice when you looked up today?', 'What were you really after when you picked it up?', 'What did you do with your hands today that wasn’t a screen?'], ['focustool', 'decktool']],
+  ['move', 'Move my body more', 'M14 5a1.500 1.500 0 100-3 1.500 1.500 0 000 3zM8 21l3-6-2-4 4-4 3 3 3 1M9 11l-3 3M11 15l4 2 1 4', ['body'], [['Move my body', 1], ['Get outside', 1]], ['What did your body do for you today?', 'Where did you feel best today?', 'What sort of moving actually felt good?'], ['decktool', 'focustool']],
+  ['make', 'Make more things', 'M4 20l1-4L16 5l3 3L8 19zM13 8l3 3', ['courage', 'space'], [['Make something small', 1], ['Work on the dream', 1]], ['What did you make, fix or start today?', 'What idea keeps coming back?', 'What would you make if nobody ever saw it?'], ['focustool', 'decktool']],
+  ['work', 'Handle school or work', 'M4 8h16v11H4zM9 8V5h6v3M4 13h16', ['space', 'courage'], [['Biggest thing first', 1], ['One proper break', 1]], ['What did you get done that nobody will thank you for?', 'What’s the one thing that matters tomorrow?', 'What can you hand in, hand over or let go?'], ['focustool', 'ownmove']],
+  ['good', 'Notice the good stuff', 'M12 20s-7-4.500-7-10a4 4 0 017-2.500A4 4 0 0119 10c0 5.500-7 10-7 10z', ['kind', 'people'], [['Notice one good thing', 1], ['Say thanks out loud', 1]], ['What was good today that didn’t cost anything?', 'What did you nearly miss?', 'Who made today better without knowing it?'], ['jartool', 's-note']]
+];
+
+/* ---------- What the app says back, without any AI ---------- */
+/* Picked by how someone says they feel. Heavy and Flat days only ever use the soft set. */
+const BACK = {
+  Proud: ['Good. Stay in that one for a second.', 'You earned that. Say it to someone.'], Tired: ['Tired and still here. That’s plenty for one day.', 'You’ve carried today far enough. Put it down.'], Anxious: ['That’s a lot of noise to walk around with. You still wrote it down.', 'You did today with that in your chest. Notice that.'], Grateful: ['Tell whoever it’s about. Tonight, if you can.', 'That’s worth keeping. It’s in your journal now.'],
+  Calm: ['Remember what got you here. You can find it again.', 'Nothing to fix today. Enjoy that.'], Angry: ['Fair enough. Better out on the page than stuck in you.', 'Something mattered to you today. That’s what that is.'], Hopeful: ['Hold onto that. Then do one small thing with it.', 'Good. Give it something to do tomorrow.'], Lonely: ['That’s a hard one to say. One message to one person is enough for tonight.', 'You’re not the only one feeling that tonight. Someone would like to hear from you.'],
+  Excited: ['Go with it. Think later.', 'That’s fuel. Use some of it tomorrow.'], Numb: ['You don’t have to feel much to have shown up. You did.', 'Flat is allowed. You still checked in.'], Stretched: ['You can’t hold all of it. What’s one thing that can wait?', 'That’s a lot on. You’re allowed to put one down.'], Loved: ['Let that one in. All the way.', 'Someone’s got you. Don’t forget it.'],
+  Restless: ['That energy wants somewhere to go. Give it one small move.', 'Move something. Even just you.'], Brave: ['You went first and thought later. That’s the whole idea.', 'It counted, whatever happened next.'], Sad: ['Sorry today was like that. You don’t have to tidy it up.', 'It’s okay for a day to be sad. You don’t have to sit in it alone.'], Relieved: ['Breathe out. That one’s done.', 'You got to the other side of it.']
+};
+const BACKM = [
+  ['Today was heavy and you still showed up for yourself. That’s enough.', 'You don’t have to turn this into a lesson. You got through it.', 'If someone comes to mind tonight, let them know how you’re going. The real answer.'],
+  ['Low days count the same as the good ones. This one’s down.', 'Running low isn’t failing. Rest is a move too.', 'Not much in the tank, and you still wrote. Noted.'],
+  ['Steady is underrated. You held it.', 'A normal day, noticed. That’s how it adds up.', 'Nothing flash, still yours. Good.'],
+  ['Something moved today. Keep a bit of that for tomorrow.', 'That’s a good one. Don’t rush past it.', 'You’re building something. Today was a brick.'],
+  ['What a day. Who are you telling?', 'Bank this one. You’ll want to read it back.', 'That’s what moving feels like.']
+];

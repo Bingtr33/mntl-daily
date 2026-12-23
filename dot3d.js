@@ -15,7 +15,7 @@ const GL3 = {
     try {
       const p = this.p = g.createProgram(); g.attachShader(p, sh(g.VERTEX_SHADER, 'attribute vec2 a;varying vec2 v;void main(){v=a;gl_Position=vec4(a,0.,1.);}')); g.attachShader(p, sh(g.FRAGMENT_SHADER, FRAG)); g.linkProgram(p); g.useProgram(p);
       g.bindBuffer(g.ARRAY_BUFFER, g.createBuffer()); g.bufferData(g.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), g.STATIC_DRAW); g.enableVertexAttribArray(0); g.bindAttribLocation(p, 0, 'a'); g.vertexAttribPointer(g.getAttribLocation(p, 'a'), 2, g.FLOAT, false, 0, 0);
-      this.u = {}; for (const n of ['ext', 't', 'sc', 'sag', 'wob', 'dent', 'pt', 'off', 'sat', 'm', 'li', 'px']) this.u[n] = g.getUniformLocation(p, n);
+      this.u = {}; for (const n of ['ext', 't', 'sc', 'sag', 'wob', 'dent', 'pt', 'off', 'sat', 'm', 'li', 'px', 'lk']) this.u[n] = g.getUniformLocation(p, n);
     } catch (e) { console.warn(e); this.off = true; }
   },
   /* o: w, h (css px), R, t, sx, sy, sag, wob, dent, pt, ox, oy, sats [[x,y,z,r]], skin, li */
@@ -24,14 +24,14 @@ const GL3 = {
     const { g, u, cv } = this, q = Math.min(devicePixelRatio || 1, this.q), W = Math.max(2, Math.round(o.w * q)), H = Math.max(2, Math.round(o.h * q));
     if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; } g.viewport(0, 0, W, H);
     const s = new Float32Array(28); (o.sats || []).slice(0, 7).forEach((v, i) => s.set(v, i * 4));
-    g.uniform2f(u.ext, o.w / 2 / o.R, o.h / 2 / o.R); g.uniform1f(u.t, o.t); g.uniform2f(u.sc, o.sx, o.sy); g.uniform1f(u.sag, o.sag); g.uniform1f(u.wob, o.wob); g.uniform1f(u.dent, o.dent); g.uniform2f(u.pt, o.pt[0], o.pt[1]); g.uniform2f(u.off, o.ox, o.oy); g.uniform4fv(u.sat, s); g.uniform1i(u.m, o.skin | 0); g.uniform1f(u.li, o.li); g.uniform1f(u.px, 1 / (o.R * q));
+    g.uniform2f(u.ext, o.w / 2 / o.R, o.h / 2 / o.R); g.uniform1f(u.t, o.t); g.uniform2f(u.sc, o.sx, o.sy); g.uniform1f(u.sag, o.sag); g.uniform1f(u.wob, o.wob); g.uniform1f(u.dent, o.dent); g.uniform2f(u.pt, o.pt[0], o.pt[1]); g.uniform2f(u.off, o.ox, o.oy); g.uniform4fv(u.sat, s); g.uniform1i(u.m, o.skin | 0); g.uniform1f(u.li, o.li); g.uniform2f(u.lk, (o.lk || [0, 0])[0], (o.lk || [0, 0])[1]); g.uniform1f(u.px, 1 / (o.R * q));
     g.clearColor(0, 0, 0, 0); g.clear(g.COLOR_BUFFER_BIT); g.drawArrays(g.TRIANGLES, 0, 3); return cv;
   },
   pace(ms) { /* called with each frame's length */ if (this.hold) return; this.slow = ms > 42 ? this.slow + 1 : Math.max(0, this.slow - .5); if (this.slow > 24) { this.slow = 0; if (this.q > 1) this.q = 1; else if (this.q > .7) this.q = .7; else this.off = true; } }
 };
 
 const FRAG = `precision highp float;
-varying vec2 v;uniform vec2 ext,sc,pt,off;uniform float t,sag,wob,dent,li,px;uniform vec4 sat[7];uniform int m;
+varying vec2 v;uniform vec2 ext,sc,pt,off,lk;uniform float t,sag,wob,dent,li,px;uniform vec4 sat[7];uniform int m;
 float h31(vec3 p){p=fract(p*.3183+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
 float vn(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(mix(h31(i),h31(i+vec3(1,0,0)),f.x),mix(h31(i+vec3(0,1,0)),h31(i+vec3(1,1,0)),f.x),f.y),mix(mix(h31(i+vec3(0,0,1)),h31(i+vec3(1,0,1)),f.x),mix(h31(i+vec3(0,1,1)),h31(i+vec3(1,1,1)),f.x),f.y),f.z);}
 float sm(float a,float b,float k){float h=max(k-abs(a-b),0.)/k;return min(a,b)-h*h*k*.25;}
@@ -52,8 +52,8 @@ void main(){
   for(int i=0;i<48;i++){float d=map(ro+vec3(0.,0.,z));if(d<md){md=d;mz=z;}if(d<.0022){hit=true;break;}z+=d;if(z>5.)break;}
   float al=hit?1.:1.-smoothstep(0.,px*1.7,md);if(al<=0.){gl_FragColor=vec4(0.);return;}
   vec3 p=ro+vec3(0.,0.,hit?z:mz),n=nor(p),V=vec3(0.,0.,-1.);if(dot(n,V)<0.)n=normalize(n-V*dot(n,V)*1.02);
-  vec3 r=reflect(-V,n),L=normalize(vec3(-.52,-.72,-.62));
-  float nl=dot(n,L),w=clamp(nl*.62+.38,0.,1.),f=pow(1.-clamp(dot(n,V),0.,1.),3.),key=soft(r,L,.34,.24),strip=soft(r,normalize(vec3(.9,.18,-.36)),.12,.55),up=clamp(n.y,0.,1.);
+  vec3 r=reflect(-V,n),L=normalize(vec3(-.52+lk.x*.42,-.72+lk.y*.36,-.62));
+  float nl=dot(n,L),w=clamp(nl*.62+.38,0.,1.),f=pow(1.-clamp(dot(n,V),0.,1.),3.),key=soft(r,L,.34,.24),strip=soft(r,normalize(vec3(.9,.18-lk.y*.3,-.36+lk.x*.2)),.12,.55),up=clamp(n.y,0.,1.);
   float ao=clamp(.45+map(p+n*.16)*3.4,0.,1.);
   vec3 O=vec3(1.,.1022,.0137),c;
   if(m==1){float g=vn(p*34.)*.6+vn(p*80.)*.4;w=clamp(w+(g-.5)*.16,0.,1.);c=mix(vec3(.3,.018,.002),vec3(1.,.15,.034),smoothstep(.02,.85,w));c+=O*f*.25;}
