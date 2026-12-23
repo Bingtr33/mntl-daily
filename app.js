@@ -380,6 +380,7 @@ async function shareLine(txt) {
 async function saveFile(name, data, type, share) {
   const blob = data instanceof Blob ? data : new Blob([data], { type });
   try {
+    if (APP) return await APP.save(name, blob, type, share);
     if (window.claude && claude.use) { const d = await claude.use('downloads'); if (d) { await d.save({ filename: name, data: blob }); return true; } }
     const f = new File([blob], name, { type }); if (share && navigator.canShare && navigator.canShare({ files: [f] })) { await navigator.share({ files: [f] }); return true; }
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2e4); return true;
@@ -464,22 +465,24 @@ function recap() {
 }
 
 /* ---------- Reminders ---------- */
-const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const standalone = () => !!APP || matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 const iOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1), droid = /Android/.test(navigator.userAgent);
-const canNote = () => HOSTED && 'Notification' in window && 'serviceWorker' in navigator;
+const noteState = () => APP ? APP.perm() : Notification.permission;
+const canNote = () => !!APP || HOSTED && 'Notification' in window && 'serviceWorker' in navigator;
 let SW = null, timers = [], askInstall = null;
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); askInstall = e; });
 function active() { try { navigator.clearAppBadge && navigator.clearAppBadge(); } catch { } syncRem(); }
 async function syncRem() {
   timers.forEach(clearTimeout); timers = [];
   const t = today(), pack = { ...S.rem, active: Math.max(0, ...S.moves.map(m => m.ts), ...S.plays.map(p => p.ts)), wrote: Math.max(0, ...S.entries.map(e => e.ts)), am_: NUDGE_AM, pm_: NUDGE_PM };
+  if (APP) return APP.rem(pack);
   try { await db('kv', s => s.put(pack, 'rem'), 'readwrite'); } catch { }
   if (!canNote() || Notification.permission !== 'granted') return;
   try { if (SW && 'periodicSync' in SW) { if (S.rem.amOn || S.rem.pmOn) await SW.periodicSync.register('mntl-remind', { minInterval: 3 * 36e5 }); else await SW.periodicSync.unregister('mntl-remind'); } } catch { }
   /* While the app is open or in the background, it can be right on time by itself. */
   for (const k of ['am', 'pm']) { if (!S.rem[k + 'On']) continue; const [h, m] = S.rem[k].split(':').map(Number), d = new Date(); d.setHours(h, m, 0, 0); if (d <= Date.now()) d.setDate(d.getDate() + 1); timers.push(setTimeout(() => { SW && SW.active && SW.active.postMessage('check'); setTimeout(syncRem, 5000); }, d - Date.now() + 500)); }
 }
-async function allow() { if (!canNote()) return 'none'; let p = Notification.permission; if (p === 'default') p = await Notification.requestPermission(); syncRem(); return p; }
+async function allow() { if (!canNote()) return 'none'; let p = noteState(); if (p === 'default') p = APP ? await APP.ask() : await Notification.requestPermission(); syncRem(); return p; }
 function ics() {
   const d = new Date(), u = location.origin + location.pathname, st = `${d.getUTCFullYear()}${pad(d.getUTCMonth() + 1)}${pad(d.getUTCDate())}T${pad(d.getUTCHours())}${pad(d.getUTCMinutes())}00Z`, day = ymd(d).replace(/-/g, '');
   const ev = (k, name) => ['BEGIN:VEVENT', `UID:mntl-daily-${k}@staymntl.com`, `DTSTAMP:${st}`, `DTSTART:${day}T${S.rem[k].replace(':', '')}00`, 'DURATION:PT5M', 'RRULE:FREQ=DAILY', `SUMMARY:${name}`, `URL:${u}`, `DESCRIPTION:${u}`, 'TRANSP:TRANSPARENT', 'BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${name}`, 'TRIGGER:PT0M', 'END:VALARM', 'END:VEVENT'];
@@ -489,12 +492,12 @@ const gcal = k => { const d = ymd(new Date()).replace(/-/g, ''), [h, m] = S.rem[
 const remForm = () => `<div class="grp">${[['am', 'Morning', 'Your three new challenges'], ['pm', 'Evening', 'Take a moment to reflect']].map(r => `<div class="gr1 rem"><label class="sw" for="r${r[0]}"><span><b>${r[1]}</b><small>${r[2]}</small></span><input type="time" id="t${r[0]}" value="${S.rem[r[0]]}" aria-label="${r[1]} time"${S.rem[r[0] + 'On'] ? '' : ' hidden'}><input type="checkbox" id="r${r[0]}" ${S.rem[r[0] + 'On'] ? 'checked' : ''}><i></i></label></div>`).join('')}</div><div id="rhow"></div>`;
 function wireRem(root) {
   const how = () => {
-    const b = $('#rhow', root); if (!b) return; const on = S.rem.amOn || S.rem.pmOn; if (!on) return b.innerHTML = ''; const p = canNote() ? Notification.permission : 'none';
-    b.innerHTML = `${p === 'granted' ? `<p class="ok">Notifications are on.</p><button class="btn q sm" id="rt">Send me a test</button>` : p === 'denied' ? '<p>Notifications are blocked for this app. Turn them on in your phone or browser settings, or use your calendar below.</p>' : p === 'default' ? '<button class="btn" id="ra">Allow notifications</button>' : iOS && HOSTED && !standalone() ? '<p>On iPhone, add the app to your Home Screen first, then open it from there to allow notifications.</p>' : ''}
-    <div class="calr"><p><b>Never miss one.</b> ${droid ? 'Phones sometimes hold back web app notifications to save battery.' : iOS ? 'iPhones only let web apps nudge you while they’re open.' : 'Browsers only nudge you while they’re running.'} Your calendar will always go off on time, so add them there too.</p><div class="row">${droid ? '' : '<button class="btn q sm" id="ri">Add to calendar</button>'}${S.rem.amOn ? `<a class="btn q sm" target="_blank" rel="noopener" href="${esc(gcal('am'))}">Google Calendar, morning</a>` : ''}${S.rem.pmOn ? `<a class="btn q sm" target="_blank" rel="noopener" href="${esc(gcal('pm'))}">Google Calendar, evening</a>` : ''}</div></div>`;
-    const a = $('#ra', b), x = $('#rt', b), c = $('#ri', b); if (a) a.onclick = async () => { await allow(); how(); }; if (x) x.onclick = async () => { try { await SW.showNotification('MNTL. Daily', { body: pick(NUDGE_PM, uid()), icon: 'icon-192.png', badge: 'badge.png', tag: 'test' }); } catch { toast('This browser wouldn’t send it. The calendar option will work.'); } }; if (c) c.onclick = () => saveFile('MNTL Daily reminders.ics', ics(), 'text/calendar', iOS);
+    const b = $('#rhow', root); if (!b) return; const on = S.rem.amOn || S.rem.pmOn; if (!on) return b.innerHTML = ''; const p = canNote() ? noteState() : 'none';
+    b.innerHTML = `${p === 'granted' ? `<p class="ok">Notifications are on.</p><button class="btn q sm" id="rt">Send me a test</button>` : p === 'denied' && APP ? '<p>Notifications are blocked for this app.</p><button class="btn q sm" id="rs1">Open phone settings</button>' : p === 'denied' ? '<p>Notifications are blocked for this app. Turn them on in your phone or browser settings, or use your calendar below.</p>' : p === 'default' ? '<button class="btn" id="ra">Allow notifications</button>' : iOS && HOSTED && !standalone() ? '<p>On iPhone, add the app to your Home Screen first, then open it from there to allow notifications.</p>' : ''}
+    ${APP ? '' : `<div class="calr"><p><b>Never miss one.</b> ${droid ? 'Phones sometimes hold back web app notifications to save battery.' : iOS ? 'iPhones only let web apps nudge you while they’re open.' : 'Browsers only nudge you while they’re running.'} Your calendar will always go off on time, so add them there too.</p><div class="row">${droid ? '' : '<button class="btn q sm" id="ri">Add to calendar</button>'}${S.rem.amOn ? `<a class="btn q sm" target="_blank" rel="noopener" href="${esc(gcal('am'))}">Google Calendar, morning</a>` : ''}${S.rem.pmOn ? `<a class="btn q sm" target="_blank" rel="noopener" href="${esc(gcal('pm'))}">Google Calendar, evening</a>` : ''}</div></div>`}`;
+    const a = $('#ra', b), x = $('#rt', b), c = $('#ri', b); if (a) a.onclick = async () => { await allow(); how(); }; const y = $('#rs1', b); if (y) y.onclick = () => APP.settings(); if (x) x.onclick = async () => { if (APP) return APP.note('MNTL. Daily', pick(NUDGE_PM, uid())); try { await SW.showNotification('MNTL. Daily', { body: pick(NUDGE_PM, uid()), icon: 'icon-192.png', badge: 'badge.png', tag: 'test' }); } catch { toast('This browser wouldn’t send it. The calendar option will work.'); } }; if (c) c.onclick = () => saveFile('MNTL Daily reminders.ics', ics(), 'text/calendar', iOS);
   };
-  ['am', 'pm'].forEach(k => { $('#r' + k, root).onchange = async e => { S.rem[k + 'On'] = e.target.checked; $('#t' + k, root).hidden = !e.target.checked; save(); tone('tap'); if (e.target.checked && canNote() && Notification.permission === 'default') await allow(); else syncRem(); how(); }; $('#t' + k, root).onchange = e => { if (e.target.value) { S.rem[k] = e.target.value; save(); syncRem(); how(); } }; }); how();
+  ['am', 'pm'].forEach(k => { $('#r' + k, root).onchange = async e => { S.rem[k + 'On'] = e.target.checked; $('#t' + k, root).hidden = !e.target.checked; save(); tone('tap'); if (e.target.checked && canNote() && noteState() === 'default') await allow(); else syncRem(); how(); }; $('#t' + k, root).onchange = e => { if (e.target.value) { S.rem[k] = e.target.value; save(); syncRem(); how(); } }; }); how();
 }
 function firstRemind() { if (S.askedRem || S.rem.amOn || S.rem.pmOn) return; S.askedRem = 1; save(); const L = sheet('Want a reminder?', `${remForm()}<button class="btn big" data-a="close">Done</button>`); wireRem(L); }
 function installHelp() {
@@ -602,7 +605,9 @@ const A = {
 document.addEventListener('pointerdown', e => { const b = e.target.closest('button, a, .chip, label.gr1'); if (b && !b.disabled && !b.closest('.orb, .rx, .hc, .pk')) buzz(4); }, { passive: true });
 document.addEventListener('click', e => { const el = e.target.closest('[data-a]'); if (!el || el.disabled) return; const f = A[el.dataset.a]; if (f) { if (!/^(jar|hab|jf|jstar|skin)$/.test(el.dataset.a)) tone('tap'); f(el); } });
 document.addEventListener('change', e => { if (e.target.id === 'hc') { S.cMan = e.target.value === guess() ? '' : e.target.value; save(); close(() => A.help()); } });
-function theme() { const r = document.documentElement; S.theme === 'auto' ? r.removeAttribute('data-theme') : r.dataset.theme = S.theme; const bg = getComputedStyle(r).getPropertyValue('--bg').trim(); const m = $('meta[name=theme-color]'); m && (m.content = bg); }
+function theme() { const r = document.documentElement; S.theme === 'auto' ? r.removeAttribute('data-theme') : r.dataset.theme = S.theme; const bg = getComputedStyle(r).getPropertyValue('--bg').trim(); const m = $('meta[name=theme-color]'); m && (m.content = bg); paintBar(); }
+/* Android app: the bars at the top and bottom of the phone match whatever's on screen. */
+function paintBar() { if (!APP) return; const L = LAY[LAY.length - 1], full = L && L.classList.contains('full'); APP.bar(full && L.classList.contains('hot') ? OR : full && L.classList.contains('ink') ? INK : getComputedStyle(document.documentElement).getPropertyValue('--bg').trim()); }
 const TABS = ['today', 'journal', 'progress', 'toolkit'], tab = () => { const h = location.hash.slice(1); return V[h] ? h : 'today'; };
 let lastTab;
 let lastPts = null, FLY = null, JUST = null;
@@ -633,7 +638,7 @@ let rw = innerWidth; addEventListener('resize', () => { if (Math.abs(innerWidth 
 /* The AI layer finished waking up: show its controls if a screen is open. */
 function aiReady() { }
 async function boot() {
-  load(); FX.init(); theme(); try { history.replaceState({ l: 0 }, '', location.hash || '#today'); } catch { }
+  load(); FX.init(); theme(); if (APP) { new MutationObserver(() => requestAnimationFrame(paintBar)).observe($('#layers'), { childList: true }); matchMedia('(prefers-color-scheme: dark)').addEventListener('change', theme); } try { history.replaceState({ l: 0 }, '', location.hash || '#today'); } catch { }
   if (HOSTED && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).then(r => { SW = r; syncRem(); }).catch(() => { });
   const go = new URLSearchParams(location.search).get('go');
   if (!S.on) onboard(); else { render(); if (!lock() && go) { const f = { reflect: () => reflected() ? note() : reflect([innerWidth / 2, innerHeight / 2]), move: () => { const i = todaySet().findIndex(c => !c.done); i < 0 ? deckTool() : openChallenge(i); }, note: () => note() }[go]; f && f(); } if (!LAY.length) phoneBack(); where(); }

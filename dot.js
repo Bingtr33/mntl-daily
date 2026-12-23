@@ -209,7 +209,7 @@ function tone(k) {
 let tapSw = null;
 function buzz(p) {
   try {
-    if (!S.haptic) return; if (navigator.vibrate) return void navigator.vibrate(p); if (!iOS) return;
+    if (!S.haptic) return; if (APP) return APP.buzz(p); if (navigator.vibrate) return void navigator.vibrate(p); if (!iOS) return;
     if (!tapSw) { tapSw = document.createElement('label'); tapSw.setAttribute('aria-hidden', 'true'); tapSw.style.cssText = 'position:fixed;left:-99px;top:0;width:1px;height:1px;overflow:hidden;opacity:0;pointer-events:none'; tapSw.innerHTML = '<input type="checkbox" switch tabindex="-1">'; document.body.append(tapSw); }
     const A = Array.isArray(p) ? p : [p]; let t = 0; A.forEach((ms, i) => { if (i % 2 === 0) t ? setTimeout(() => tapSw.click(), t) : tapSw.click(); t += ms; });
   } catch { }

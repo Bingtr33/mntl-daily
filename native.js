@@ -1,0 +1,14 @@
+/* Only does something inside the Android app. There, the phone itself handles reminders, vibration, saving and sharing. */
+const APP = window.MNTLApp && typeof MNTLApp.version === 'function' ? {
+  perm: () => MNTLApp.perm(),
+  ask: () => new Promise(ok => { window.__perm = () => ok(MNTLApp.perm()); MNTLApp.ask(); }),
+  rem: o => MNTLApp.rem(JSON.stringify(o)),
+  note: (title, body) => MNTLApp.note(title, body),
+  settings: () => MNTLApp.settings(),
+  buzz: p => MNTLApp.buzz([].concat(p).join()),
+  bar: c => MNTLApp.bar(c),
+  save: async (name, blob, type, share) => {
+    const b64 = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1] || ''); r.onerror = no; r.readAsDataURL(blob); });
+    return new Promise(ok => { window.__saved = v => ok(!!v); MNTLApp.save(name, type, b64, !!share); });
+  }
+} : null;
