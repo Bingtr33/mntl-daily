@@ -1,5 +1,5 @@
-/* The dot in 3D: one small WebGL renderer, shared by every dot on screen.
-   A soft body drawn with ray marching. Days you've shown up orbit it and melt back in when they touch.
+/* The creature in 3D: one small WebGL renderer, shared by every copy on screen.
+   A soft body with a face, drawn with ray marching. Hands and feet melt into it.
    If a phone can't keep up it drops detail, then falls back to the flat dot in dot.js. */
 
 const SKINS = [['Signal', 0], ['Clay', 3], ['Bone', 7], ['Print', 14], ['Ink', 30], ['Ember', 60], ['Chrome', 100]];
@@ -15,7 +15,7 @@ const GL3 = {
     try {
       const p = this.p = g.createProgram(); g.attachShader(p, sh(g.VERTEX_SHADER, 'attribute vec2 a;varying vec2 v;void main(){v=a;gl_Position=vec4(a,0.,1.);}')); g.attachShader(p, sh(g.FRAGMENT_SHADER, FRAG)); g.linkProgram(p); g.useProgram(p);
       g.bindBuffer(g.ARRAY_BUFFER, g.createBuffer()); g.bufferData(g.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), g.STATIC_DRAW); g.enableVertexAttribArray(0); g.bindAttribLocation(p, 0, 'a'); g.vertexAttribPointer(g.getAttribLocation(p, 'a'), 2, g.FLOAT, false, 0, 0);
-      this.u = {}; for (const n of ['ext', 't', 'sc', 'sag', 'wob', 'dent', 'pt', 'off', 'sat', 'm', 'li', 'px', 'lk']) this.u[n] = g.getUniformLocation(p, n);
+      this.u = {}; for (const n of ['ext', 't', 'sc', 'sag', 'wob', 'dent', 'pt', 'off', 'sat', 'm', 'li', 'px', 'lk', 'wash', 'lit', 'daze', 'look', 'fa', 'fb', 'fc']) this.u[n] = g.getUniformLocation(p, n);
     } catch (e) { console.warn(e); this.off = true; }
   },
   /* o: w, h (css px), R, t, sx, sy, sag, wob, dent, pt, ox, oy, sats [[x,y,z,r]], skin, li */
@@ -24,14 +24,14 @@ const GL3 = {
     const { g, u, cv } = this, q = Math.min(devicePixelRatio || 1, this.q), W = Math.max(2, Math.round(o.w * q)), H = Math.max(2, Math.round(o.h * q));
     if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; } g.viewport(0, 0, W, H);
     const s = new Float32Array(28); (o.sats || []).slice(0, 7).forEach((v, i) => s.set(v, i * 4));
-    g.uniform2f(u.ext, o.w / 2 / o.R, o.h / 2 / o.R); g.uniform1f(u.t, o.t); g.uniform2f(u.sc, o.sx, o.sy); g.uniform1f(u.sag, o.sag); g.uniform1f(u.wob, o.wob); g.uniform1f(u.dent, o.dent); g.uniform2f(u.pt, o.pt[0], o.pt[1]); g.uniform2f(u.off, o.ox, o.oy); g.uniform4fv(u.sat, s); g.uniform1i(u.m, o.skin | 0); g.uniform1f(u.li, o.li); g.uniform2f(u.lk, (o.lk || [0, 0])[0], (o.lk || [0, 0])[1]); g.uniform1f(u.px, 1 / (o.R * q));
+    g.uniform2f(u.ext, o.w / 2 / o.R, o.h / 2 / o.R); g.uniform1f(u.t, o.t); g.uniform2f(u.sc, o.sx, o.sy); g.uniform1f(u.sag, o.sag); g.uniform1f(u.wob, o.wob); g.uniform1f(u.dent, o.dent); g.uniform2f(u.pt, o.pt[0], o.pt[1]); g.uniform2f(u.off, o.ox, o.oy); g.uniform4fv(u.sat, s); g.uniform1i(u.m, o.skin | 0); g.uniform1f(u.li, o.li); { const F = o.face; g.uniform1f(u.fc, F ? 1 : 0); g.uniform1f(u.wash, o.wash || 0); g.uniform1f(u.lit, o.lit || 0); g.uniform1f(u.daze, o.daze || 0); g.uniform2f(u.look, (o.look || [0, 0])[0], (o.look || [0, .03])[1]); if (F) { g.uniform3f(u.fa, F[0], F[1], F[3]); g.uniform3f(u.fb, F[4], F[5], F[2]); } } g.uniform2f(u.lk, (o.lk || [0, 0])[0], (o.lk || [0, 0])[1]); g.uniform1f(u.px, 1 / (o.R * q));
     g.clearColor(0, 0, 0, 0); g.clear(g.COLOR_BUFFER_BIT); g.drawArrays(g.TRIANGLES, 0, 3); return cv;
   },
   pace(ms) { /* called with each frame's length */ if (this.hold) return; this.slow = ms > 42 ? this.slow + 1 : Math.max(0, this.slow - .5); if (this.slow > 24) { this.slow = 0; if (this.q > 1) this.q = 1; else if (this.q > .7) this.q = .7; else this.off = true; } }
 };
 
 const FRAG = `precision highp float;
-varying vec2 v;uniform vec2 ext,sc,pt,off,lk;uniform float t,sag,wob,dent,li,px;uniform vec4 sat[7];uniform int m;
+varying vec2 v;uniform vec2 ext,sc,pt,off,lk;uniform float t,sag,wob,dent,li,px,wash,lit,daze;uniform vec2 look;uniform vec3 fa,fb;uniform vec4 sat[7];uniform int m;uniform float fc;
 float h31(vec3 p){p=fract(p*.3183+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
 float vn(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(mix(h31(i),h31(i+vec3(1,0,0)),f.x),mix(h31(i+vec3(0,1,0)),h31(i+vec3(1,1,0)),f.x),f.y),mix(mix(h31(i+vec3(0,0,1)),h31(i+vec3(1,0,1)),f.x),mix(h31(i+vec3(0,1,1)),h31(i+vec3(1,1,1)),f.x),f.y),f.z);}
 float sm(float a,float b,float k){float h=max(k-abs(a-b),0.)/k;return min(a,b)-h*h*k*.25;}
@@ -43,6 +43,24 @@ float map(vec3 p){
   d*=.82*min(sc.x,sc.y);
   for(int i=0;i<7;i++){if(sat[i].w>0.)d=sm(d,length(p-sat[i].xyz)-sat[i].w,.24);}
   return d;}
+vec3 obj(vec3 p){vec3 q=p;q.xy-=off;q/=vec3(sc,(sc.x+sc.y)*.5);q.xz/=1.+sag*.62*q.y;q.y*=1.+sag*.18*q.y;return q;}
+float ln(float d,float w){return smoothstep(w,w*.55,d);}
+void face(inout vec3 c,vec3 p){
+  vec3 q=obj(p);float l=length(q);if(l<.8||l>1.2||q.z>0.)return;
+  float a=atan(q.x,-q.z)-look.x,b=asin(clamp(q.y/l,-1.,1.))-look.y;bool dk=(m==4||m==5);vec3 ink=dk?vec3(.80,.74,.64):vec3(.0062,.0048,.004);
+  float s=a<0.?-1.:1.,x=(abs(a)-.30),es=fa.z*1.0;
+  c=mix(c,c*vec3(1.05,.42,.34)+vec3(.10,.004,.004),fb.y*.55*(1.-wash)*smoothstep(.13,.0,length(vec2(abs(a)-.50,(b-.13)*1.25))));
+  vec2 d=vec2(x*s*s,b)/(vec2(.090,.130)*es);d.x=x/(.090*es);float e=length(d),bl=fa.x;
+  float lid=-1.25+2.25*bl+fb.x*d.x*.75,mk=smoothstep(1.07,.93,e)*smoothstep(-.07,.07,d.y-lid);if(bl>.93)mk=0.;
+  vec3 ec=ink;if(!dk)ec=mix(ink,vec3(.085,.022,.008),smoothstep(-.1,1.1,d.y));
+  vec2 hd=vec2(a-s*.30,b)/(vec2(.090,.130)*es);
+  if(daze>0.){float r=length(hd),an=atan(hd.y,hd.x);ec=mix(ec,vec3(.85,.80,.70),smoothstep(.12,.0,abs(fract(r*1.6-an/6.2832-t*.6)-.5)-.12)*step(r,.98));}
+  else{vec3 hl=dk?vec3(.02):vec3(1.);ec=mix(ec,hl,smoothstep(.38,.27,length(hd-vec2(-.28,-.40)))*.96);ec=mix(ec,hl,smoothstep(.19,.10,length(hd-vec2(.30,.38)))*.55);}
+  c=mix(c,c*.62,smoothstep(1.35,.95,e)*(1.-mk)*.35*step(bl,.93));c=mix(c,ec,mk);
+  float u=x/.098,cu=(fa.y>.3?-.052:.034)*(1.-u*u);c=mix(c,ink,smoothstep(.84,.95,bl)*ln(abs(b-cu-(fa.y>.3?.02:.0)),.021)*smoothstep(1.06,.9,abs(u)));
+  float mw=.088+.012*fa.y,mx=a/mw,my=b-.205;float mc=fa.y*.050*(1.-mx*mx)-fa.y*.012;
+  if(fb.z>.12){vec2 k=vec2(a/.074,(my-.006)/(.030+.062*fb.z));float r=length(k);if(k.y<0.)r=length(vec2(k.x,k.y*2.1));vec3 mo=mix(vec3(.05,.004,.003),vec3(.75,.06,.03),smoothstep(.25,.75,k.y));if(dk)mo=ink;c=mix(c,mo,smoothstep(1.08,.9,r));}
+  else c=mix(c,ink,ln(abs(my-mc),.0185)*smoothstep(1.08,.92,abs(mx)));}
 vec3 nor(vec3 p){vec2 e=vec2(.0035,-.0035);return normalize(e.xyy*map(p+e.xyy)+e.yyx*map(p+e.yyx)+e.yxy*map(p+e.yxy)+e.xxx*map(p+e.xxx));}
 float soft(vec3 r,vec3 L,float a,float b){vec3 A=normalize(cross(L,vec3(.25,1.,0.))),B=cross(A,L);float k=dot(r,L);if(k<.05)return 0.;vec2 s=abs(vec2(dot(r,A),dot(r,B)))/k;return smoothstep(a,a*.72,s.x)*smoothstep(b,b*.72,s.y);}
 vec3 env(vec3 r){float y=-r.y;vec3 c=mix(vec3(.02,.018,.015),vec3(.06,.055,.048),smoothstep(-1.,-.1,y));c=mix(c,vec3(1.,.13,.02),smoothstep(-.16,-.04,y)*smoothstep(.16,.02,y));c=mix(c,vec3(.08,.075,.066),smoothstep(.06,.12,y));return mix(c,vec3(.86,.81,.72),smoothstep(.2,.95,y));}
@@ -63,5 +81,8 @@ void main(){
   else if(m==5){float a=vn(p*2.6+vec3(0.,t*.16,0.)),b=vn(p*6.+a*2.-t*.1);float cr=abs(a*.65+b*.35-.5);float g=smoothstep(.075,.0,cr),gl=smoothstep(.24,.0,cr);c=mix(vec3(.05,.03,.022),vec3(.012,.009,.008),b)*(.4+w);c+=O*gl*.55+vec3(1.,.34,.07)*g*(1.15+.35*sin(t*1.4+a*9.));c+=O*f*.5+vec3(.9)*key*.06;}
   else if(m==6){c=env(r)*(.72+.28*w);c+=vec3(1.,.97,.9)*key*.9;c=mix(c,vec3(.9,.85,.76),f*.35);}
   else{c=mix(vec3(.3,.012,.001),O,smoothstep(.0,.62,w));c=mix(c,vec3(1.,.21,.055),smoothstep(.62,1.,w)*.85);c+=O*up*.1+vec3(1.,.27,.07)*f*(.28+up*.5);c+=vec3(1.,.93,.86)*(key*.62+strip*.2);}
-  c*=mix(.6,1.,ao)*li;c=pow(clamp(c,0.,1.),vec3(1./2.2));c+=(h31(vec3(gl_FragCoord.xy*.71,t))-.5)*.016;
+  c*=mix(.6,1.,ao)*li;
+  float lu=dot(c,vec3(.34,.52,.14));c=mix(c,vec3(lu*1.05+.055+.20*w)*vec3(1.03,.90,.80),wash*.9);
+  float nv=clamp(dot(n,V),0.,1.);c=c*(1.+lit*.35)+vec3(1.,.30,.07)*lit*(.10+.42*f)+vec3(1.,.50,.18)*lit*.30*nv*nv;
+  if(fc>.5)face(c,p);c=pow(clamp(c,0.,1.),vec3(1./2.2));c+=(h31(vec3(gl_FragCoord.xy*.71,t))-.5)*.016;
   gl_FragColor=vec4(clamp(c,0.,1.)*al,al);}`;

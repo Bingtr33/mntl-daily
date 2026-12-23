@@ -311,9 +311,9 @@ const CARE = /\b(kill(ing)? (myself|me)|kms|unalive\w*|suicid\w*|end(ing)? (my|i
 /* Warm-up and Push rotate every day. {n} is the target, which gets a little harder as you level up. */
 const WARM = [
   { g: 'reflex', t: 'Beat the thought', d: 'Tap the second it turns orange. Average under {n} ms over five goes.' },
-  { g: 'hold', t: 'Steady hand', d: 'Hold the dot for {n} seconds. Don’t let go, don’t drift.' },
+  { g: 'hold', t: 'Steady hand', d: 'Hold on for {n} seconds. Don’t let go, don’t drift.' },
   { g: 'good', t: 'Five good things', d: 'Name five good things about right now in {n} seconds.' },
-  { g: 'breath', t: 'Three breaths', d: 'Stay with the dot for three slow breaths.' }
+  { g: 'breath', t: 'Three breaths', d: 'Three easy ones. About twenty seconds.' }
 ];
 const PUSH = [
   { g: 'sprint', t: 'Outrun the editor', d: 'Write {n} words in three minutes. No deleting, no fixing.' },
@@ -328,7 +328,7 @@ const PUSH = [
 ];
 /* On a day someone logs as Heavy, the three turn gentle. Same points, no clock. */
 const GENTLE = [
-  { g: 'breath', t: 'Three breaths', d: 'That’s all. Stay with the dot.' },
+  { g: 'breath', t: 'Three breaths', d: 'That’s all. About twenty seconds.' },
   { g: 'move', t: 'One kind thing', m: 'Do one small kind thing for yourself. Water, a wash, a window open.', d: 'No clock on this one.', k: 'body' },
   { g: 'move', t: 'Let someone in', m: 'Text one person. “Rough day. You about?” is enough.', d: 'No clock. They’d want to know.', k: 'people' }
 ];

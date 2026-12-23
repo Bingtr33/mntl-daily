@@ -1,6 +1,6 @@
 # MNTL. Daily
 
-A free daily journal that gets you moving before the overthinking kicks in. No ads, no paywalls, no account, no tracking.
+A daily journal with a creature that grows as you do, and gets you moving before the overthinking kicks in.
 
 - Everything a person writes stays on their own device.
 - Works offline and installs to a phone's home screen.
@@ -25,3 +25,6 @@ Off on the public site until MNTL. sets up its own server. `ai-server.js` has th
 - Check the help lines in `content.js` are still right for each country.
 
 Anton and Inter are used under the SIL Open Font License.
+
+## The creature
+`pet.js` holds how it grows, fades and dresses. `dot.js` is its body, `dot3d.js` draws it. Clothes are `wear-*.webp`, seven angles each.

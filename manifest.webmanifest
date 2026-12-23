@@ -1,7 +1,7 @@
 {
   "name": "MNTL. Daily",
   "short_name": "MNTL. Daily",
-  "description": "Take a moment. Notice what you did. Make one move before the overthinking kicks in. Free, no ads, no account.",
+  "description": "A daily journal with a creature that grows as you do. Make one move before the overthinking kicks in.",
   "id": "./",
   "start_url": "./",
   "scope": "./",

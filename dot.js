@@ -1,141 +1,130 @@
-/* The dot. MNTL.'s full stop as a soft body: it breathes, squashes, sags and flies.
+/* The creature's body: MNTL.'s full stop, alive. It breathes, looks about, blinks, squashes, droops and jumps.
    Also: the badge artwork and the full-screen particle bursts, which are all made of the same dot. */
 
 const RM = matchMedia('(prefers-reduced-motion: reduce)');
 const OR = '#FF5A1F', INK = '#0E0E0D', BONE = '#EDE8DF';
 
-/* How each mood moves. sag: heavier at the bottom. wide: squash. wob: edge ripple. hop: bounce. */
+/* How each mood moves and looks. sag: heavier at the bottom. wide: squash. wob: edge ripple. hop: bounce. li: light.
+   f: [eyelids 0 open to 1 shut, mouth -1 sad to 1 happy, mouth open, eye size, sad lid tilt, cheeks] */
 const BODY = [
-  { sag: .34, wide: .16, wob: .012, sp: .45, hop: 0, sz: .92, li: .7 },
-  { sag: .12, wide: .3, wob: .01, sp: .5, hop: 0, sz: .92, li: .84 },
-  { sag: 0, wide: 0, wob: .014, sp: .9, hop: .015, sz: 1, li: 1 },
-  { sag: -.03, wide: -.03, wob: .024, sp: 1.5, hop: .06, sz: 1.04, li: 1.04 },
-  { sag: -.08, wide: -.07, wob: .042, sp: 2.4, hop: .13, sz: 1.08, li: 1.1 }
+  { sag: .3, wide: .14, wob: .010, sp: .5, hop: 0, sz: .95, li: .8, f: [.36, -.75, 0, .96, .55, .1] },
+  { sag: .1, wide: .2, wob: .009, sp: .55, hop: 0, sz: .95, li: .9, f: [.42, -.2, 0, .94, .2, .1] },
+  { sag: 0, wide: 0, wob: .010, sp: .9, hop: .012, sz: 1, li: 1, f: [.04, .45, 0, 1, 0, .35] },
+  { sag: -.02, wide: -.02, wob: .014, sp: 1.4, hop: .05, sz: 1.02, li: 1.04, f: [0, .85, .1, 1.06, 0, .7] },
+  { sag: -.05, wide: -.05, wob: .020, sp: 2.1, hop: .12, sz: 1.04, li: 1.08, f: [0, 1, .85, 1.12, 0, 1] }
 ];
-
-/* Where the light and the dot lean: towards a mouse, or with the tilt of the phone. */
+/* Where it looks and where the light sits: towards a mouse, or with the tilt of the phone. */
 const LOOK = { x: 0, y: 0 };
 addEventListener('pointermove', e => { if (e.pointerType === 'mouse') { LOOK.x = e.clientX / innerWidth * 2 - 1; LOOK.y = e.clientY / innerHeight * 2 - 1; } }, { passive: true });
 let tilt0 = null;
 function onTilt(e) { if (e.gamma == null) return; if (!tilt0) tilt0 = [e.beta, e.gamma]; tilt0[0] += (e.beta - tilt0[0]) * .01; tilt0[1] += (e.gamma - tilt0[1]) * .01; LOOK.x = Math.max(-1, Math.min(1, (e.gamma - tilt0[1]) / 22)); LOOK.y = Math.max(-1, Math.min(1, (e.beta - tilt0[0]) / 22)); }
 if (!(window.DeviceOrientationEvent && DeviceOrientationEvent.requestPermission)) addEventListener('deviceorientation', onTilt, { passive: true });
-const askTilt = () => { try { if (DeviceOrientationEvent.requestPermission) DeviceOrientationEvent.requestPermission().then(r => r === 'granted' && addEventListener('deviceorientation', onTilt, { passive: true })).catch(() => { }); } catch { } };
+const askTilt = () => { try { if (DeviceOrientationEvent.requestPermission) DeviceOrientationEvent.requestPermission().then(r => r === 'granted' && addEventListener('deviceorientation', onTilt, { passive: true })).catch(() => { }); if (window.DeviceMotionEvent && DeviceMotionEvent.requestPermission) DeviceMotionEvent.requestPermission().catch(() => { }); } catch { } };
+
+let LASTWASH = 0;
+/* How each hat sits: [how far up, size, how far the face drops to make room] */
+const FIT = { cap: [.40, .97, .10], beanie: [.16, .99, .06], bucket: [.42, .97, .10], santa: [.2, .98, .05], straw: [.34, .97, .08], felt: [.34, .97, .08], phones: [0, 1, 0], crown: [.1, 1, 0] };
+/* Tall hats: the whole thing scales down a little so the hat always fits. */
+const TALL = { santa: .8, bucket: .93, straw: .93, felt: .92, cap: .97, beanie: .97, crown: .92 };
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 
 class Dot {
-  /* o: {r: radius as a share of the box, color, week: [bool x7], hold: fn, ring} */
+  /* o: {r: radius as a share of the box, cy: height of its middle, live: wear clothes and show its real size and colour, hold: fn, dur: seconds to hold, wear: override, still} */
   constructor(cv, o = {}) {
     this.cv = cv; this.o = o; this.c = cv.getContext('2d');
-    this.n = 56; this.p = Array.from({ length: this.n }, () => ({ d: 0, v: 0 }));
-    this.b = { ...BODY[2] }; this.to = { ...BODY[2] };
-    this.scale = 1; this.scaleTo = 1; this.ease = .08;
-    this.held = 0; this.sq = this.sv = 0; this.glow = 0; this.lx = this.ly = this.ax = this.ay = 0; this.next = 4 + Math.random() * 4; this.hopv = 0; this.hopy = 0; this.down = false; this.px = this.py = 0; this.tx = this.ty = 0;
-    this.color = o.color || OR; this.t = Math.random() * 9; this.last = 0; this.dead = false; this.rip = [];
+    this.b = { ...BODY[2], f: [...BODY[2].f] }; this.to = BODY[2]; this.m = 2;
+    this.scale = this.scaleTo = 1; this.ease = .08; this.held = 0; this.down = false; this.px = this.py = this.tx = this.ty = 0;
+    this.t = Math.random() * 9; this.last = 0; this.dead = false; this.rip = [];
+    this.sq = this.sv = this.glow = this.flash = 0; this.lx = this.ly = this.gx = this.gy = 0; this.next = 3 + Math.random() * 3; this.hopv = this.hopy = 0; this.hatv = this.haty = this.rot = this.rotv = 0;
+    this.blinkIn = 1 + Math.random() * 3; this.blink = 0; this.joy = 0; this.daze = 0; this.idle = 0; this.stroke = 0; this.wave = 0; this.hb = 0;
     this.ro = new ResizeObserver(() => this.size()); this.ro.observe(cv);
     this.io = new IntersectionObserver(e => { this.vis = e[0].isIntersecting; this.vis && this.kick(); }); this.io.observe(cv);
-    this.size(); this.vis = true; this.kick();
+    const p = o.live && typeof petNow === 'function' ? petNow() : null; this.pet = p; this.wash = p ? LASTWASH : 0; this.washTo = p ? 1 - p.v : 0; this.grow = p ? p.size : 1; this.stage = p ? p.i : o.stage ?? 2;
+    if (p) { if (p.v < .3) this.mood(0, 1); else if (p.v < .7) this.mood(1, 1); if (LASTWASH - this.washTo > .15) { this.revive = 1; setTimeout(() => { if (!this.dead) { this.hop(.13); this.joy = 2.2; tone('done'); buzz([12, 40, 20, 40, 30]); } }, 500); } }
+    this.vis = true; this.size(); this.kick();
   }
   size() {
-    const b = this.cv.getBoundingClientRect(), q = Math.min(devicePixelRatio || 1, 2);
-    if (!b.width) return;
-    this.w = b.width; this.h = b.height; this.cv.width = b.width * q; this.cv.height = b.height * q; this.c.setTransform(q, 0, 0, q, 0, 0);
-    this.R = Math.min(this.w, this.h) * (this.o.r || .34);
-    if (RM.matches) this.draw();
+    const b = this.cv.getBoundingClientRect(), q = Math.min(devicePixelRatio || 1, 2.5); if (!b.width) return;
+    this.w = b.width; this.h = b.height; this.cv.width = b.width * q; this.cv.height = b.height * q; this.c.setTransform(q, 0, 0, q, 0, 0); this.R = Math.min(this.w, this.h) * (this.o.r || .3); if (RM.matches || this.o.still) this.draw();
   }
-  mood(i) { this.to = { ...BODY[i] }; this.poke(.5); }
-  poke(f = 1) { this.sv += .022 * f; this.p.forEach((q, i) => { q.v += Math.sin(i / this.n * Math.PI * 6 + this.t) * .02 * f; }); this.kick(); }
+  mood(i, quiet) { this.m = i; this.to = BODY[i]; if (!quiet) this.poke(.5); }
+  poke(f = 1) { this.sv += .022 * f; this.rotv += (Math.random() - .5) * .03 * f; this.kick(); }
   hop(v = .06) { this.hopv += v; this.sv -= v * .35; this.kick(); }
-  /* press at a point, relative to the centre */
-  press(x, y) { this.down = true; this.px = x; this.py = y; this.rip.push(0); this.kick(); }
-  drag(x, y) { this.px = x; this.py = y; }
-  lift() { if (!this.down) return; this.down = false; this.sv += .012; this.poke(2.4); }
+  boop() { this.idle = 0; this.poke(1.5); this.hop(.07); this.blink = 1; this.joy = Math.max(this.joy, .8); if (this.stage > 1) this.wave = 1.2; }
+  dressed() { this.idle = 0; this.haty = -.5; this.hatv = 0; this.joy = 1.8; this.hop(.09); this.wave = 1.4; this.kick(); }
+  shy() { this.rotv += .06; this.blink = 1; this.gx = -.8; this.next = 1.4; this.kick(); }
+  dizzy() { this.idle = 0; this.daze = 2.4; this.poke(3); this.hop(.1); tone('pop'); buzz([20, 30, 20, 30, 20, 30, 30]); }
+  press(x, y) { this.down = true; this.idle = 0; this.px = x; this.py = y; this.x0 = x; this.y0 = y; this.far = 0; this.stroke = 0; this.hb = 0; this.rip.push(0); this.kick(); }
+  drag(x, y) { this.far += Math.hypot(x - this.px, y - this.py); this.px = x; this.py = y; if (this.far > 90 && this.o.pat !== false && !this.stroke) this.stroke = 1; }
+  lift() { if (!this.down) return; this.down = false; this.sv += .012; this.poke(1.4); if (this.stroke) this.joy = 1.4; this.stroke = 0; }
   kick() { if (!this.raf && !this.dead) { if (!this.busy) this.last = 0; this.raf = requestAnimationFrame(t => this.step(t)); } }
   step(now) {
-    this.raf = 0; this.busy = true;
-    if (this.dead || !this.cv.isConnected) return this.kill();
-    if (!this.vis || document.hidden) return void (this.busy = false);
-    const dtRaw = this.last ? now - this.last : 16, dt = Math.min(.034, dtRaw / 1000); this.last = now;
-    const f = dt * 60; GL3.pace(dtRaw);
-    for (const k in this.to) this.b[k] += (this.to[k] - this.b[k]) * .07 * f;
-    this.t += dt * this.b.sp; this.scale += (this.scaleTo - this.scale) * this.ease * f;
-    if (this.o.hold && this.down) { this.held = Math.min(1, this.held + dt / (this.o.dur || .85)); if (this.held === 1 && !this.fired) { this.fired = true; this.down = false; this.o.hold(); } }
-    else if (this.held) this.held = Math.max(0, this.held - dt * 2.4);
-    const a0 = Math.atan2(this.py, this.px), m = Math.hypot(this.px, this.py) / (this.R || 1);
-    const want = this.p.map((q, i) => {
-      if (!this.down) return 0; if (m <= .25) return -.09;
-      const a = i / this.n * Math.PI * 2; let g = Math.abs(a - ((a0 + Math.PI * 2) % (Math.PI * 2))); g = Math.min(g, Math.PI * 2 - g);
-      return Math.exp(-g * g * 2.2) * (m > 1 ? Math.min(.35, (m - 1) * .5) : -.16) - .05;
-    });
-    /* Small fixed steps from a frozen copy, so it stays soft and never winds itself up on slow screens. */
-    const sub = Math.max(1, Math.ceil(f / .5)), e = f / sub;
-    for (let j = 0; j < sub; j++) {
-      const d = this.p.map(q => q.d), N = this.n;
-      this.p.forEach((q, i) => { q.v += ((want[i] - d[i]) * .06 + (d[(i + N - 1) % N] + d[(i + 1) % N] - 2 * d[i]) * .16) * e; q.v *= Math.pow(.9, e); });
-      this.p.forEach(q => { q.d += q.v * e; });
-      this.sv += ((this.down ? .15 : 0) - this.sq) * .075 * e; this.sv *= Math.pow(.9, e); this.sq += this.sv * e;
-    }
-    this.glow += ((this.down ? 1 : 0) - this.glow) * .1 * f;
-    const k = this.down ? .1 : 0;
-    this.tx += (this.px * k - this.tx) * .12 * f; this.ty += (this.py * k - this.ty) * .12 * f;
-    this.ax += (LOOK.x - this.ax) * .07 * f; this.ay += (LOOK.y - this.ay) * .07 * f;
-    if (this.o.alive && !this.down) { this.next -= dt; if (this.next < 0) { this.next = 4 + Math.random() * 6; Math.random() < .5 ? this.hop(.05) : this.poke(1.1); } }
-    this.hopv += (-this.hopy * .09 - this.hopv * .13) * f; this.hopy += this.hopv * f;
-    this.rip = this.rip.map(v => v + dt * .9).filter(v => v < 1);
+    this.raf = 0; this.busy = true; if (this.dead || !this.cv.isConnected) return this.kill(); if (!this.vis || document.hidden) return void (this.busy = false);
+    const dtRaw = this.last ? now - this.last : 16, dt = Math.min(.034, dtRaw / 1000), f = dt * 60; this.last = now; GL3.pace(dtRaw);
+    for (const k in this.to) if (k !== 'f') this.b[k] += (this.to[k] - this.b[k]) * .07 * f; this.to.f.forEach((v, i) => this.b.f[i] += (v - this.b.f[i]) * .1 * f);
+    this.t += dt * this.b.sp; this.scale += (this.scaleTo - this.scale) * this.ease * f; this.idle += dt;
+    /* holding: it swells, lights up and trembles, and the phone hums along */
+    if (this.o.hold && this.down && !this.stroke) {
+      const D = this.o.dur || .95; this.held = Math.min(1, this.held + dt / D); this.hb -= dt; if (this.hb <= 0) { buzz(Math.round(8 + this.held * 20)); this.hb = D > 3 ? .6 - .35 * this.held : .15 - .08 * this.held; }
+      if (this.held === 1 && !this.fired) { this.fired = true; this.down = false; this.flash = 1; this.joy = 2; this.hop(.12); const b = this.cv.getBoundingClientRect(); bloom(b.left + b.width / 2, b.top + (this.cy || b.height / 2)); buzz([35, 40, 60]); this.o.hold(); }
+    } else if (this.held) this.held = Math.max(0, this.held - dt * 2.6);
+    if (this.stroke) { this.hb -= dt; if (this.hb <= 0) { buzz(7); this.hb = .09; } this.joy = .5; }
+    this.flash = Math.max(0, this.flash - dt * 1.3); this.joy = Math.max(0, this.joy - dt); this.daze = Math.max(0, this.daze - dt); this.wave = Math.max(0, this.wave - dt);
+    this.wash += (this.washTo - this.wash) * (this.washTo < this.wash ? .022 : .03) * f; if (this.pet) LASTWASH = this.wash;
+    /* squash, hop, tilt and hat are all little springs, stepped finely so they never blow up */
+    const n = Math.max(1, Math.ceil(f / .5)), e = f / n; for (let j = 0; j < n; j++) { this.sv += ((this.down ? .15 : 0) - this.sq) * .075 * e; this.sv *= Math.pow(.9, e); this.sq += this.sv * e; const h0 = this.hopy; this.hopv += (-this.hopy * .09 - this.hopv * .13) * e; this.hopy = Math.max(-.06, this.hopy + this.hopv * e); this.rotv += (-this.rot * .06 - this.rotv * .09) * e; this.rot += this.rotv * e; this.hatv += (-(this.haty) * .11 - this.hatv * .16 + (this.hopy - h0) * -.5) * e; this.haty += this.hatv * e; }
+    /* looking around */
+    let wx = LOOK.x, wy = LOOK.y; if (this.down) { wx = clamp(this.px / this.R, -1, 1); wy = clamp(this.py / this.R, -1, 1); } else { this.next -= dt; if (this.next < 0) { this.next = 2 + Math.random() * 4; const r = Math.random(); if (r < .55) { this.gx = (Math.random() - .5) * 1.5; this.gy = (Math.random() - .5) * .8; } else { this.gx = this.gy = 0; } if (this.o.alive && r > .8 && this.m > 1) this.hop(.05); if (this.o.alive && r > .9 && this.stage > 1) this.wave = 1.1; } wx = clamp(wx + this.gx, -1, 1); wy = clamp(wy + this.gy, -1, 1); }
+    this.lx += (wx - this.lx) * .09 * f; this.ly += (wy - this.ly) * .09 * f; this.glow += ((this.down ? 1 : 0) - this.glow) * .1 * f;
+    this.blinkIn -= dt; if (this.blinkIn < 0) { this.blink = 1; this.blinkIn = Math.random() < .18 ? .22 : 1.8 + Math.random() * 3.6; } this.blink = Math.max(0, this.blink - dt * 6.5);
+    const k = this.down ? .08 : 0; this.tx += (this.px * k - this.tx) * .12 * f; this.ty += (this.py * k - this.ty) * .12 * f; this.rip = this.rip.map(v => v + dt * 1.1).filter(v => v < 1);
     this.draw();
     /* a hop or poke during this step may already have asked for the next frame: never run two loops */
-    if (!this.raf && (!RM.matches || this.down || this.held || Math.abs(this.scale - this.scaleTo) > .002)) this.raf = requestAnimationFrame(t => this.step(t));
-    this.busy = false;
+    if (!this.raf && !this.o.still && (!RM.matches || this.down || this.held || this.flash || Math.abs(this.scale - this.scaleTo) > .002)) this.raf = requestAnimationFrame(t => this.step(t)); this.busy = false;
   }
-  rad(a) {
-    const b = this.b, t = this.t;
-    let r = 1 + b.wob * (Math.sin(a * 3 + t * 1.7) + Math.sin(a * 2 - t * 1.2) + .6 * Math.sin(a * 5 + t * 2.3));
-    r *= 1 + b.sag * .42 * Math.max(0, Math.sin(a)) * Math.abs(Math.cos(a)) * 1.5 - b.sag * .22 * Math.max(0, -Math.sin(a));
-    return r;
+  /* what its face is doing right now */
+  face() {
+    const F = [...this.b.f], hr = new Date().getHours(), night = this.o.alive && this.o.live && (hr >= 22 || hr < 6) && this.idle > 9 && !this.held; this.asleep = night;
+    if (this.wash > .3 && !this.joy) { F[0] = Math.max(F[0], .2 + this.wash * .32); F[1] = Math.min(F[1], .2 - this.wash * 1.1); F[4] = Math.max(F[4], this.wash * .7); }
+    if (this.held && !this.o.calm) { F[0] *= 1 - this.held; F[1] = .5 + this.held * .5; F[2] = Math.max(F[2], this.held * .8); F[3] *= 1 + this.held * .16; F[5] = 1; }
+    if (this.joy > 0) { const j = Math.min(1, this.joy * 2.5); F[1] += (1 - F[1]) * j; F[5] = Math.max(F[5], j); F[4] *= 1 - j; if (this.stroke || this.joy > 1.1) F[0] = Math.max(F[0], j); else F[2] = Math.max(F[2], .6 * j); }
+    if (this.daze > 0) { F[2] = .7; F[1] = -.1; F[3] = 1.15; }
+    const bl = Math.sin(Math.min(1, this.blink) * Math.PI); F[0] = clamp(Math.max(F[0], this.blink > 0 ? bl : 0, night ? 1 : 0), 0, 1); if (night) { F[1] = .15; F[2] = 0; } return F;
   }
   draw() {
-    const { c, w, h, R, b, t } = this; if (!w) return;
-    c.clearRect(0, 0, w, h);
-    const hop = Math.abs(Math.sin(t * 1.25)) * b.hop, land = b.hop ? Math.pow(1 - Math.abs(Math.sin(t * 1.25)), 3) * b.hop * 1.1 : 0;
-    const s = this.scale * b.sz * (1 + Math.sin(t * .9) * .012), cx = w / 2 + this.tx + this.ax * R * .06, cy = h / 2 + this.ty + this.ay * R * .05 - (hop + this.hopy) * R + (b.sag > 0 ? b.sag * R * .16 : 0);
-    const sx = s * (1 + b.wide * .5 + land), sy = s * (1 - b.wide * .55 - land);
-    this.cx = cx; this.cy = cy;
-    const st = this.o.week, tilt = -.38, sats = [], skin = this.o.skin ?? (S.skin || 0);
-    let flat = GL3.off;
-    const sat = front => st && st.forEach((on, i) => {
-      const a = t * .28 + i / 7 * Math.PI * 2, z = Math.sin(a); if ((z > 0) !== front) return;
-      const near = on && flat ? 1 : on ? .9 + .13 * Math.sin(t * .37 + i * 1.9) : 1, X = Math.cos(a) * R * 1.52 * near, Y = z * R * .42, x = w / 2 + X * Math.cos(tilt) - Y * Math.sin(tilt), y = h / 2 + X * Math.sin(tilt) + Y * Math.cos(tilt), q = R * .062 * (1 + z * .28);
-      c.beginPath(); c.arc(x, y, q, 0, 7);
-      if (on) { if (!flat) return void sats.push([(x - w / 2) / R, (y - h / 2) / R, -z * 1.75, .115 + z * .02]); c.fillStyle = this.color; c.fill(); } else { c.lineWidth = 1.5; c.strokeStyle = this.o.quiet || '#6b665c'; if (!front) { c.fillStyle = this.o.bg || INK; c.fill(); } else if (Math.hypot(x - cx, y - cy) < R * s * 1.12) return; c.stroke(); }
-    });
-    if (this.o.shadow !== false && this.o.glow !== false) { const gr = Math.min(w, h) / 2, G = c.createRadialGradient(w / 2, h / 2, R * .5, w / 2, h / 2, gr), k = (skin === 2 || skin === 6 ? .1 : .2) * b.li + this.glow * .16; G.addColorStop(0, `rgba(255,90,31,${k})`); G.addColorStop(1, 'rgba(255,90,31,0)'); c.fillStyle = G; c.fillRect(0, 0, w, h); }
-    if (this.o.shadow !== false) { c.fillStyle = this.o.shadow || 'rgba(0,0,0,.28)'; c.beginPath(); c.ellipse(w / 2, h / 2 + R * 1.17, R * .72 * sx * (1 - hop * 1.6), R * .07, 0, 0, 7); c.fill(); }
-    this.rip.forEach(v => { c.strokeStyle = this.color; c.globalAlpha = (1 - v) * .5; c.lineWidth = 2; c.beginPath(); c.arc(cx, cy, R * s * (1 + v * .7), 0, 7); c.stroke(); c.globalAlpha = 1; });
-    sat(false);
-    let img = null;
-    if (!flat) { if (st) { const keep = c.globalAlpha; c.globalAlpha = 0; sat(true); c.globalAlpha = keep; } img = GL3.draw({ w, h, R, t, sx: sx * (1 + this.sq * .5), sy: sy * (1 - this.sq * .35), sag: b.sag, wob: b.wob, dent: Math.max(0, this.sq) * 1.9, pt: [Math.max(-.7, Math.min(.7, this.px / R)), Math.max(-.7, Math.min(.7, this.py / R))], ox: (cx - w / 2) / R, oy: (cy - h / 2) / R, sats, skin, li: b.li, lk: [this.ax, this.ay] }); }
-    if (img) { c.imageSmoothingQuality = 'high'; c.drawImage(img, 0, 0, w, h); } else {
-      if (!flat && st) { flat = true; sat(false); }
-      const P = this.p.map((q, i) => { const a = i / this.n * Math.PI * 2, r = R * (this.rad(a) + q.d); return [cx + Math.cos(a) * r * sx, cy + Math.sin(a) * r * sy]; });
-      c.beginPath();
-      P.forEach((q, i) => { const z = P[(i + 1) % P.length], mx = (q[0] + z[0]) / 2, my = (q[1] + z[1]) / 2; i ? c.quadraticCurveTo(q[0], q[1], mx, my) : c.moveTo(mx, my); });
-      c.quadraticCurveTo(P[0][0], P[0][1], (P[0][0] + P[1][0]) / 2, (P[0][1] + P[1][1]) / 2); c.closePath();
-      c.fillStyle = this.color; c.fill();
-      if (this.color === OR) {
-        c.save(); c.clip();
-        const g = c.createRadialGradient(cx - R * s * .4, cy - R * s * .55, R * s * .05, cx, cy, R * s * 1.5);
-        g.addColorStop(0, 'rgba(255,190,140,.55)'); g.addColorStop(.42, 'rgba(255,120,60,0)'); g.addColorStop(1, 'rgba(150,30,0,.5)');
-        c.fillStyle = g; c.fillRect(0, 0, w, h); c.restore();
-      }
-    }
-    sat(true);
-    if (this.held > .01) { c.lineWidth = 5; c.lineCap = 'round'; c.strokeStyle = this.o.ring || BONE; c.beginPath(); c.arc(w / 2, h / 2, R * 1.27, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * this.held); c.stroke(); }
+    const { c, w, h, b, t } = this; if (!w) return; const o = this.o, W = o.wear || (o.live ? S.pet : {}), tall = TALL[W.hat] || 1, R = this.R * this.grow * tall, mid = h * (o.cy || .5) + this.R * this.grow * (1 - tall) * 1.05; c.clearRect(0, 0, w, h);
+    const hop = Math.abs(Math.sin(t * 1.25)) * b.hop + this.hopy, land = b.hop ? Math.pow(1 - Math.abs(Math.sin(t * 1.25)), 3) * b.hop * .9 : 0, he = this.held * this.held * (3 - 2 * this.held), shake = this.held > .15 && !o.calm ? (Math.random() - .5) * this.held * R * .028 : 0;
+    const s = this.scale * b.sz * (1 + Math.sin(t * .9) * .014) * (1 + he * .2 + this.flash * .06), cx = w / 2 + this.tx + this.lx * R * .05 + shake + (this.daze ? Math.sin(t * 9) * R * .05 : 0), cy = mid + this.ty + this.ly * R * .03 - hop * R + shake * .6 + (b.sag > 0 ? b.sag * R * .16 : 0);
+    const sx = s * (1 + b.wide * .5 + land + this.sq * .5), sy = s * (1 - b.wide * .55 - land - this.sq * .35); this.cy = cy; const lit = clamp(he * .9 + this.flash + (this.revive && this.wash > .05 ? .25 : 0), 0, 1), skin = o.skin ?? (S.skin || 0), F = this.face();
+    const fit = W.hat ? [...(FIT[W.hat] || [0, 1, 0])] : [0, 1, 0], tee = W.top === 'tee'; if (W.top) { fit[0] += fit[2] * .55; fit[2] *= .3; } const yaw = clamp(this.lx + (this.daze ? Math.sin(t * 7) : 0), -1, 1), pitch = clamp(this.ly, -1, 1);
+    if (o.glow !== false) { const gr = Math.min(w / 2, cy, h - cy + R * .35), G = c.createRadialGradient(w / 2, cy, R * .5, w / 2, cy, Math.max(R * 1.05, Math.min(gr, R * (1.75 + lit * .6)))), k = ((skin === 2 || skin === 6 ? .1 : .19) * b.li + this.glow * .08) * (1 - this.wash * .85) + lit * .34; G.addColorStop(0, `rgba(255,${90 + lit * 60 | 0},${31 + lit * 40 | 0},${k})`); G.addColorStop(1, 'rgba(255,90,31,0)'); c.fillStyle = G; c.fillRect(0, 0, w, h); }
+    if (o.shadow !== false) { c.fillStyle = o.shadow || 'rgba(0,0,0,.3)'; c.beginPath(); c.ellipse(w / 2, mid + R * 1.17, R * .74 * sx * clamp(1 - hop * 1.6, .4, 1.1), R * .075, 0, 0, 7); c.fill(); }
+    this.rip.forEach(v => { c.strokeStyle = '#FF5A1F'; c.globalAlpha = (1 - v) * .35; c.lineWidth = 2; c.beginPath(); c.arc(cx, cy, R * s * (1.02 + v * .5), 0, 7); c.stroke(); c.globalAlpha = 1; });
+    /* limbs grow in with each stage */
+    const L = [], ox = (cx - w / 2) / R, oy = (cy - h / 2) / R, st = this.stage, sway = Math.sin(t * 2.2) * .02; if (st > 0) { const fr = .15 + Math.min(st, 4) * .012; L.push([ox - .37 * sx, oy + .9 * sy + Math.max(0, hop) * .35, -.22, fr], [ox + .37 * sx, oy + .9 * sy + Math.max(0, hop) * .35, -.22, fr]); }
+    if (st > 1) { const wv = this.wave > 0 ? Math.sin(this.wave * 16) * .10 : 0, up = clamp(Math.max(this.joy > .9 ? 1 : 0, he), 0, 1), dr = this.wash * .16; if (W.top) { const ax = tee ? 1.1 : 1.24, ay = tee ? .5 : .6; L.push([ox - ax * sx, oy + ay * sy, -.24, tee ? .135 : .12], [ox + ax * sx, oy + ay * sy, -.24, tee ? .135 : .12]); } else L.push([ox - (.99 + up * .05) * sx, oy + (.24 - up * .52 + dr + sway) * sy, -.26, .145], [ox + (.99 + up * .05 + (this.wave > 0 ? .08 : 0)) * sx, oy + (.24 - Math.max(up * .52, this.wave > 0 ? .62 : 0) + dr - sway + wv) * sy, -.26, .145]); }
+    const g = GL3.off ? null : GL3.draw({ w, h, R, t, sx, sy, sag: b.sag, wob: b.wob * (W.hat || W.top ? .5 : 1), dent: Math.max(0, this.sq) * (o.hold && this.held > .3 ? .6 : 1.7), pt: [clamp(this.px / R, -.7, .7), clamp(this.py / R, -.7, .7)], ox, oy, sats: L, skin, li: b.li, lk: [this.lx, this.ly], face: F, look: [yaw * .42, pitch * .13 + .03 + fit[2]], wash: this.wash, lit, daze: this.daze });
+    if (g) { c.imageSmoothingQuality = 'high'; c.drawImage(g, 0, 0, w, h); } else this.flat(cx, cy + fit[2] * R, R, sx, sy, L, F, yaw, pitch, lit, skin);
+    const U = { cx, cy, R, sx, sy, yaw, rot: this.rot * .6 }; if (W.top) drawWear(c, W.top, { ...U, cy: cy + (tee ? .07 : .02) * R * sy }); if (W.eye) drawWear(c, W.eye, { ...U, cy: cy + (pitch * .12 + fit[2]) * R * sy }); if (W.hat) drawWear(c, W.hat, { ...U, R: R * fit[1], rot: this.rot + this.lx * .03, lift: this.haty * R * .5 - fit[0] * R * sy - this.flash * R * .1 + (b.sag > 0 ? b.sag * R * .22 : 0) + this.sq * R * .1 });
+    if (this.asleep) { c.fillStyle = getComputedStyle(this.cv).color; c.textAlign = 'center'; for (let i = 0; i < 3; i++) { const u = (t * .16 + i / 3) % 1; c.globalAlpha = Math.sin(u * Math.PI) * .7; c.font = `600 ${R * (.13 + u * .1)}px Inter, sans-serif`; c.fillText('z', cx + R * (.85 + u * .35 + Math.sin(u * 7) * .05), cy - R * (.7 + u * .8)); } c.globalAlpha = 1; }
+  }
+  /* the simple version, for phones that can't do the 3D one */
+  flat(cx, cy, R, sx, sy, L, F, yaw, pitch, lit, skin) {
+    const { c, w, h, wash } = this, mix = (a, b, k) => a.map((v, i) => Math.round(v + (b[i] - v) * k)), base = [[255, 90, 31], [224, 98, 58], [237, 232, 223], [255, 90, 31], [42, 40, 37], [122, 36, 8], [169, 162, 148]][skin], col = `rgb(${mix(mix(base, [201, 186, 172], wash * .85), [255, 170, 110], lit * .5)})`, dk = skin === 4 || skin === 5;
+    c.fillStyle = col; L.forEach(l => { c.beginPath(); c.arc(w / 2 + l[0] * R, h / 2 + l[1] * R, l[3] * R, 0, 7); c.fill(); }); c.beginPath(); c.ellipse(cx, cy, R * sx, R * sy, 0, 0, 7); c.fill(); const g = c.createRadialGradient(cx - R * .4, cy - R * .55, R * .05, cx, cy, R * 1.5); g.addColorStop(0, 'rgba(255,255,255,.28)'); g.addColorStop(.4, 'rgba(255,255,255,0)'); g.addColorStop(1, 'rgba(60,10,0,.4)'); c.fillStyle = g; c.fill();
+    const ey = cy + (.03 + pitch * .15) * R * sy, X = a => cx + Math.sin(a + yaw * .42) * R * sx; c.fillStyle = c.strokeStyle = dk ? '#EDE8DF' : '#120d0b'; c.lineWidth = R * .035; c.lineCap = 'round';
+    [-1, 1].forEach(q => { const x = X(q * .3), rx = R * .085 * F[3] * sx, ry = R * .125 * F[3] * sy; if (F[0] > .86) { const u = F[1] > .3 ? -1 : 1; c.beginPath(); c.moveTo(x - rx, ey); c.quadraticCurveTo(x, ey + u * ry * .7, x + rx, ey); c.stroke(); return; } c.save(); c.beginPath(); c.rect(x - rx * 2, ey - ry + ry * 2 * F[0], rx * 4, ry * 3); c.clip(); c.beginPath(); c.ellipse(x, ey, rx, ry, 0, 0, 7); c.fill(); c.fillStyle = dk ? '#120d0b' : '#fff'; c.beginPath(); c.arc(x - rx * .3, ey - ry * .4, rx * .32, 0, 7); c.fill(); c.restore(); c.fillStyle = dk ? '#EDE8DF' : '#120d0b'; });
+    const mx = X(0), my = ey + R * .2 * sy, mw = R * .09 * sx; if (F[2] > .15) { c.beginPath(); c.ellipse(mx, my + R * .02, mw * .8, R * .07 * F[2] * sy, 0, 0, 7); c.fill(); } else { c.beginPath(); c.moveTo(mx - mw, my); c.quadraticCurveTo(mx, my + F[1] * R * .11, mx + mw, my); c.stroke(); }
   }
   kill() { this.dead = true; cancelAnimationFrame(this.raf); this.ro.disconnect(); this.io.disconnect(); }
 }
+/* Poke it, stroke it. */
+function boopable(btn, dot) { let id = null, t0 = 0; const at = e => { const b = dot.cv.getBoundingClientRect(); return [e.clientX - b.left - b.width / 2, e.clientY - b.top - (dot.cy || b.height / 2)]; }; btn.addEventListener('pointerdown', e => { id = e.pointerId; t0 = performance.now(); dot.press(...at(e)); buzz(8); }); btn.addEventListener('pointermove', e => { if (e.pointerId === id) dot.drag(...at(e)); }); const up = e => { if (id === null) return; id = null; dot.lift(); if (performance.now() - t0 < 260) { dot.boop(); tone('pop'); buzz([8, 30, 12]); } }; btn.addEventListener('pointerup', up); btn.addEventListener('pointercancel', up); btn.addEventListener('contextmenu', e => e.preventDefault()); btn.addEventListener('click', e => { if (e.detail === 0) dot.boop(); }); }
 
 /* Lets a <button> with a canvas inside act as a press-and-hold. Keyboard and screen readers just press it. */
 function holdable(btn, dot, fire, early) {
   let id = null, t0 = 0;
-  const at = e => { const b = btn.getBoundingClientRect(); return [e.clientX - b.left - b.width / 2, e.clientY - b.top - b.height / 2]; };
+  const at = e => { const b = dot.cv.getBoundingClientRect(); return [e.clientX - b.left - b.width / 2, e.clientY - b.top - (dot.cy || b.height / 2)]; };
   dot.o.hold = () => { id = null; fire(); };
   btn.addEventListener('pointerdown', e => { if (e.button) return; id = e.pointerId; t0 = performance.now(); dot.fired = false; try { btn.setPointerCapture(id); } catch { } dot.press(...at(e)); buzz(8); tone('press'); });
   btn.addEventListener('pointermove', e => { if (e.pointerId === id) dot.drag(...at(e)); });
@@ -209,10 +198,10 @@ function tone(k) {
     if (!S.sound) return; AC = AC || new (window.AudioContext || window.webkitAudioContext)(); if (AC.state === 'suspended') AC.resume();
     const go = (f, at, len, vol, type = 'sine', to) => { const o = AC.createOscillator(), g = AC.createGain(), t = AC.currentTime + at; o.type = type; o.frequency.setValueAtTime(f, t); to && o.frequency.exponentialRampToValueAtTime(to, t + len); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + .015); g.gain.exponentialRampToValueAtTime(.0001, t + len); o.connect(g).connect(AC.destination); o.start(t); o.stop(t + len + .02); };
     ({
-      press: () => go(150, 0, .9, .05, 'sine', 320), tick: () => go(190, 0, .12, .12, 'triangle', 120), go: () => { go(262, 0, .3, .1, 'triangle'); go(523, .08, .5, .1); },
+      press: () => { go(130, 0, 1, .06, 'sine', 392); go(196, .25, .75, .025, 'sine', 588); }, tick: () => go(190, 0, .12, .12, 'triangle', 120), go: () => { go(262, 0, .3, .1, 'triangle'); go(523, .08, .5, .1); },
       tap: () => go(380 + Math.random() * 90, 0, .07, .04), pop: () => go(300 + Math.random() * 260, 0, .11, .07, 'sine', 700), coin: () => { const n = coinN++ % 8; go(523 * Math.pow(2, [0, 2, 4, 5, 7, 9, 11, 12][n] / 12), 0, .16, .045); }, step: () => { go(330, 0, .14, .05); go(440, .06, .2, .05); },
       done: () => [262, 330, 392, 523].forEach((f, i) => go(f, i * .09, .7, .07)), mile: () => [196, 262, 330, 392, 523, 659].forEach((f, i) => go(f, i * .1, 1.2, .06)),
-      in: () => { go(174, 0, 4, .045, 'sine', 262); go(131, 0, 4.2, .03, 'sine', 196); go(87, 0, 4.4, .04); }, out: () => { go(262, 0, 5.8, .045, 'sine', 174); go(196, 0, 5.8, .03, 'sine', 131); go(87, 0, 6, .04); }
+      in: () => { go(174, 0, 3, .045, 'sine', 262); go(131, 0, 3.1, .03, 'sine', 196); go(87, 0, 3.2, .04); }, out: () => { go(262, 0, 4, .045, 'sine', 174); go(196, 0, 4, .03, 'sine', 131); go(87, 0, 4.1, .04); }
     })[k]();
   } catch { }
 }
