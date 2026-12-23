@@ -1,6 +1,6 @@
 /* Makes the app open offline, and sends reminders where the phone allows it.
    When you change any file, bump V so everyone gets the new version. */
-const V = 'mntl-daily-2';
+const V = 'mntl-daily-3';
 const FILES = ['./', 'index.html', 'app.css', 'content.js', 'dot3d.js', 'dot.js', 'play.js', 'ai.js', 'app.js', 'anton.woff2', 'inter-400.woff2', 'inter-600.woff2', 'inter-700.woff2', 'icon-192.png', 'badge.png', 'manifest.webmanifest'];
 
 self.addEventListener('install', e => e.waitUntil(caches.open(V).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting())));

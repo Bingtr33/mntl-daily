@@ -48,11 +48,11 @@ class Dot {
   press(x, y) { this.down = true; this.px = x; this.py = y; this.rip.push(0); this.kick(); }
   drag(x, y) { this.px = x; this.py = y; }
   lift() { if (!this.down) return; this.down = false; this.sv += .012; this.poke(2.4); }
-  kick() { if (!this.raf && !this.dead) { this.last = 0; this.raf = requestAnimationFrame(t => this.step(t)); } }
+  kick() { if (!this.raf && !this.dead) { if (!this.busy) this.last = 0; this.raf = requestAnimationFrame(t => this.step(t)); } }
   step(now) {
-    this.raf = 0;
+    this.raf = 0; this.busy = true;
     if (this.dead || !this.cv.isConnected) return this.kill();
-    if (!this.vis || document.hidden) return;
+    if (!this.vis || document.hidden) return void (this.busy = false);
     const dtRaw = this.last ? now - this.last : 16, dt = Math.min(.034, dtRaw / 1000); this.last = now;
     const f = dt * 60; GL3.pace(dtRaw);
     for (const k in this.to) this.b[k] += (this.to[k] - this.b[k]) * .07 * f;
@@ -81,7 +81,9 @@ class Dot {
     this.hopv += (-this.hopy * .09 - this.hopv * .13) * f; this.hopy += this.hopv * f;
     this.rip = this.rip.map(v => v + dt * .9).filter(v => v < 1);
     this.draw();
-    if (!RM.matches || this.down || this.held || Math.abs(this.scale - this.scaleTo) > .002) this.raf = requestAnimationFrame(t => this.step(t));
+    /* a hop or poke during this step may already have asked for the next frame: never run two loops */
+    if (!this.raf && (!RM.matches || this.down || this.held || Math.abs(this.scale - this.scaleTo) > .002)) this.raf = requestAnimationFrame(t => this.step(t));
+    this.busy = false;
   }
   rad(a) {
     const b = this.b, t = this.t;
