@@ -114,12 +114,24 @@ public class Main extends Activity {
             } catch (IOException e) { return null; }
         }
 
+        /** Android sometimes kills the page's process to free memory. Start it again; everything is already saved. */
+        @Override
+        public boolean onRenderProcessGone(WebView v, android.webkit.RenderProcessGoneDetail d) {
+            android.util.Log.w("MNTL", "page process gone, crashed=" + d.didCrash());
+            long now = System.currentTimeMillis();
+            boolean again = now - died < 15000;
+            died = now;
+            if (again) finish(); else recreate();
+            return true;
+        }
+
         @Override
         public void onReceivedError(WebView v, WebResourceRequest r, WebResourceError e) {
             if (r.isForMainFrame() && !packed) { packed = true; v.loadUrl(HOME); }
         }
     }
 
+    private static long died; /* when the drawing process was last lost */
     private static String mime(String f) {
         switch (f.substring(f.lastIndexOf('.') + 1)) {
             case "html": return "text/html";
