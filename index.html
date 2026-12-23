@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>MNTL. Daily</title>
+<meta name="description" content="A free daily journal from MNTL. Take a moment, notice what you did, make one move before the overthinking kicks in. No ads, no paywalls, no account.">
+<meta name="claude:search" content="A daily positivity and journaling app from MNTL. Hold a glossy orange dot to reflect on the day, beat three new challenges for points, tick off habits and keep a searchable journal. It has levels, milestones, mood and weekly charts, a breathing and focus toolkit, letters to your future self and reminders. Black, bone and signal orange.">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0E0E0D">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="MNTL. Daily">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="preload" href="anton.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div id="app">
+  <main id="view" tabindex="-1"></main>
+  <header id="top"><a class="mark" href="#today" aria-label="MNTL. Daily, today">MNTL<i>.</i></a><b id="ttl" aria-hidden="true"></b><div id="topR"></div></header>
+  <div id="bar">
+    <nav id="nav" aria-label="Main"><i class="ind"></i>
+      <a href="#today" data-t="today"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7.500"/></svg><span>Today</span></a>
+      <a href="#journal" data-t="journal"><svg viewBox="0 0 24 24"><path d="M6 4h10a2 2 0 012 2v14H8a2 2 0 01-2-2zM10 9h4M10 13h4"/></svg><span>Journal</span></a>
+      <a href="#progress" data-t="progress"><svg viewBox="0 0 24 24"><path d="M6 19v-5M12 19V9M18 19V5"/></svg><span>Progress</span></a>
+      <a href="#toolkit" data-t="toolkit"><svg viewBox="0 0 24 24"><path d="M5 5h5v5H5zM14 5h5v5h-5zM5 14h5v5H5z"/><circle cx="16.500" cy="16.500" r="2.500"/></svg><span>Toolkit</span></a>
+    </nav>
+    <button id="plus" data-a="plus" aria-label="Add"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+  </div>
+</div>
+<div id="layers"></div>
+<canvas id="fx" aria-hidden="true"></canvas>
+<div id="toast" role="status" aria-live="polite"></div>
+<noscript><p style="padding:24px">MNTL. Daily needs JavaScript turned on.</p></noscript>
+<script src="content.js"></script>
+<script src="dot3d.js"></script>
+<script src="dot.js"></script>
+<script src="play.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

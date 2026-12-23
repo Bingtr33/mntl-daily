@@ -1,0 +1,23 @@
+{
+  "name": "MNTL. Daily",
+  "short_name": "MNTL. Daily",
+  "description": "Take a moment. Notice what you did. Make one move before the overthinking kicks in. Free, no ads, no account.",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0E0E0D",
+  "theme_color": "#0E0E0D",
+  "categories": ["lifestyle", "health"],
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Today's reflection", "url": "./?go=reflect" },
+    { "name": "Move now", "url": "./?go=move" },
+    { "name": "Quick note", "url": "./?go=note" }
+  ]
+}
