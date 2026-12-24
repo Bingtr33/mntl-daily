@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="how">How are you, right now?</string>
+    <string name="widget_what">See how it’s doing, and log how you are in one tap.</string>
+    <string name="m0">Heavy</string>
+    <string name="m1">Flat</string>
+    <string name="m2">Steady</string>
+    <string name="m3">Good</string>
+    <string name="m4">Flying</string>
+    <string name="s_walk">Go for a walk</string>
+    <string name="s_move">Make a move</string>
+    <string name="s_note">Write a note</string>
+    <string name="s_reflect">Reflect on today</string>
+</resources>

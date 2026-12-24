@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/root" android:layout_width="match_parent" android:layout_height="match_parent" android:background="@drawable/widget_bg" android:gravity="center_vertical" android:orientation="horizontal" android:padding="10dp">
+    <ImageView android:id="@+id/pic" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="36" android:scaleType="fitCenter" android:src="@drawable/widget_pic" android:contentDescription="MNTL. Daily" />
+    <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_marginStart="10dp" android:layout_weight="64" android:orientation="vertical">
+        <TextView android:id="@+id/line" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginStart="4dp" android:layout_marginBottom="8dp" android:ellipsize="end" android:fontFamily="sans-serif-medium" android:maxLines="2" android:text="@string/how" android:textColor="@color/w_ink" android:textSize="15sp" />
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
+            <ImageView android:id="@+id/f0" android:layout_width="0dp" android:layout_height="40dp" android:layout_weight="1" android:padding="2dp" android:scaleType="fitCenter" android:src="@drawable/face0" android:contentDescription="@string/m0" />
+            <ImageView android:id="@+id/f1" android:layout_width="0dp" android:layout_height="40dp" android:layout_weight="1" android:padding="2dp" android:scaleType="fitCenter" android:src="@drawable/face1" android:contentDescription="@string/m1" />
+            <ImageView android:id="@+id/f2" android:layout_width="0dp" android:layout_height="40dp" android:layout_weight="1" android:padding="2dp" android:scaleType="fitCenter" android:src="@drawable/face2" android:contentDescription="@string/m2" />
+            <ImageView android:id="@+id/f3" android:layout_width="0dp" android:layout_height="40dp" android:layout_weight="1" android:padding="2dp" android:scaleType="fitCenter" android:src="@drawable/face3" android:contentDescription="@string/m3" />
+            <ImageView android:id="@+id/f4" android:layout_width="0dp" android:layout_height="40dp" android:layout_weight="1" android:padding="2dp" android:scaleType="fitCenter" android:src="@drawable/face4" android:contentDescription="@string/m4" />
+        </LinearLayout>
+    </LinearLayout>
+</LinearLayout>

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut android:shortcutId="reflect" android:enabled="true" android:icon="@drawable/sc_reflect" android:shortcutShortLabel="@string/s_reflect">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="com.staymntl.daily" android:targetClass="com.staymntl.daily.Main"><extra android:name="go" android:value="reflect" /></intent>
+    </shortcut>
+    <shortcut android:shortcutId="note" android:enabled="true" android:icon="@drawable/sc_note" android:shortcutShortLabel="@string/s_note">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="com.staymntl.daily" android:targetClass="com.staymntl.daily.Main"><extra android:name="go" android:value="note" /></intent>
+    </shortcut>
+    <shortcut android:shortcutId="move" android:enabled="true" android:icon="@drawable/sc_move" android:shortcutShortLabel="@string/s_move">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="com.staymntl.daily" android:targetClass="com.staymntl.daily.Main"><extra android:name="go" android:value="move" /></intent>
+    </shortcut>
+    <shortcut android:shortcutId="walk" android:enabled="true" android:icon="@drawable/sc_walk" android:shortcutShortLabel="@string/s_walk">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="com.staymntl.daily" android:targetClass="com.staymntl.daily.Main"><extra android:name="go" android:value="walk" /></intent>
+    </shortcut>
+</shortcuts>

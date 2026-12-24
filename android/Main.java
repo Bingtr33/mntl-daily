@@ -3,11 +3,14 @@ package com.staymntl.daily;
 import android.Manifest;
 import android.app.Activity;
 import android.app.NotificationManager;
+import android.appwidget.AppWidgetManager;
 import android.content.ClipData;
+import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
+import android.database.Cursor;
 import android.graphics.Color;
 import android.net.ConnectivityManager;
 import android.net.NetworkCapabilities;
@@ -16,6 +19,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
+import android.provider.DocumentsContract;
 import android.provider.Settings;
 import android.util.Base64;
 import android.view.View;
@@ -30,16 +34,23 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import java.io.File;
+import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
+import org.json.JSONObject;
 
 /** The MNTL. Daily app. It shows the live app, and falls back to the copy packed inside when there's no internet. */
 public class Main extends Activity {
     static final String HOST = "bingtr33.github.io", PATH = "/mntl-daily/", HOME = "https://" + HOST + PATH;
-    static final int PICK = 1, SAVE = 2, ASK = 3;
+    static final int PICK = 1, SAVE = 2, ASK = 3, FOLDER = 4;
+    static final List<String> PLACES = Arrays.asList("move", "reflect", "note", "walk", "mood0", "mood1", "mood2", "mood3", "mood4");
     private WebView web;
     private ValueCallback<Uri[]> picking;
     private byte[] saving;
@@ -66,16 +77,17 @@ public class Main extends Activity {
         web.setWebChromeClient(new Chrome());
         setContentView(web, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         Remind.channel(this);
-        web.loadUrl(HOME + where(getIntent()));
+        boolean old = state != null || (getIntent().getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0; /* coming back from recents shouldn't repeat the last tap */
+        web.loadUrl(HOME + (old ? "" : where(getIntent())));
     }
 
-    /** Opened from a reminder? Go straight to the right place. */
+    /** Opened from a reminder, the widget or a shortcut? Go straight to the right place. */
     private static String where(Intent i) {
         String go = i == null ? null : i.getStringExtra("go");
-        return "move".equals(go) || "reflect".equals(go) ? "?go=" + go : "";
+        return go != null && PLACES.contains(go) ? "?go=" + go : "";
     }
 
-    @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); setIntent(i); String g = where(i); if (!g.isEmpty()) web.loadUrl(HOME + g); }
+    @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); setIntent(i); String g = where(i); if (!g.isEmpty()) web.evaluateJavascript("window.__go&&__go('" + g.substring(4) + "')", r -> { if (!"true".equals(r)) web.loadUrl(HOME + g); }); }
     @Override protected void onPause() { super.onPause(); web.onPause(); }
     @Override protected void onResume() { super.onResume(); web.onResume(); }
     @Override protected void onDestroy() { ((ViewGroup) web.getParent()).removeView(web); web.destroy(); super.onDestroy(); }
@@ -161,6 +173,15 @@ public class Main extends Activity {
     protected void onActivityResult(int code, int result, Intent data) {
         super.onActivityResult(code, result, data);
         if (code == PICK && picking != null) { picking.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(result, data)); picking = null; }
+        if (code == FOLDER) {
+            String name = "";
+            if (result == RESULT_OK && data != null && data.getData() != null) try {
+                getContentResolver().takePersistableUriPermission(data.getData(), Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+                getSharedPreferences("app", 0).edit().putString("tree", data.getData().toString()).commit();
+                name = folderName();
+            } catch (Exception ignored) { }
+            js("window.__folder&&__folder(" + JSONObject.quote(name) + ")");
+        }
         if (code == SAVE) {
             boolean ok = false;
             if (result == RESULT_OK && data != null && data.getData() != null && saving != null)
@@ -173,9 +194,75 @@ public class Main extends Activity {
     @Override
     public void onRequestPermissionsResult(int code, String[] p, int[] r) { super.onRequestPermissionsResult(code, p, r); if (code == ASK) js("window.__perm&&__perm()"); }
 
+    /** The folder they picked for backups, or nothing if there isn't one we can still write to. */
+    private Uri tree() {
+        String t = getSharedPreferences("app", 0).getString("tree", "");
+        if (!t.isEmpty()) for (android.content.UriPermission p : getContentResolver().getPersistedUriPermissions()) if (p.isWritePermission() && p.getUri().toString().equals(t)) return p.getUri();
+        return null;
+    }
+
+    private String folderName() {
+        Uri t = tree();
+        if (t == null) return "";
+        String id = DocumentsContract.getTreeDocumentId(t);
+        try (Cursor c = getContentResolver().query(DocumentsContract.buildDocumentUriUsingTree(t, id), new String[]{DocumentsContract.Document.COLUMN_DISPLAY_NAME}, null, null, null)) {
+            if (c != null && c.moveToFirst() && c.getString(0) != null) return c.getString(0);
+        } catch (Exception ignored) { }
+        return id.substring(id.lastIndexOf(':') + 1);
+    }
+
+    /** Copies a finished backup into their folder, over the older of the two copies. */
+    private boolean put(String name, File from) {
+        Uri t = tree();
+        if (t == null) return false;
+        String root = DocumentsContract.getTreeDocumentId(t);
+        try {
+            Uri to = null;
+            try (Cursor c = getContentResolver().query(DocumentsContract.buildChildDocumentsUriUsingTree(t, root), new String[]{DocumentsContract.Document.COLUMN_DOCUMENT_ID, DocumentsContract.Document.COLUMN_DISPLAY_NAME}, null, null, null)) {
+                while (c != null && c.moveToNext()) if (name.equals(c.getString(1))) to = DocumentsContract.buildDocumentUriUsingTree(t, c.getString(0));
+            }
+            if (to == null) to = DocumentsContract.createDocument(getContentResolver(), DocumentsContract.buildDocumentUriUsingTree(t, root), "application/json", name);
+            if (to == null) return false;
+            try (InputStream in = new FileInputStream(from); OutputStream o = getContentResolver().openOutputStream(to, "wt")) {
+                byte[] b = new byte[1 << 16];
+                for (int n; (n = in.read(b)) > 0; ) o.write(b, 0, n);
+            }
+            return true;
+        } catch (Exception e) { return false; }
+    }
+
     /** What the app can ask the phone to do. Only MNTL. Daily's own pages are ever loaded here. */
     private class Bridge {
-        @JavascriptInterface public String version() { return "1"; }
+        @JavascriptInterface public String version() { return "2"; }
+
+        @JavascriptInterface public void widget(String json) { Widget.keep(Main.this, json); }
+        @JavascriptInterface public int widgets() { return AppWidgetManager.getInstance(Main.this).getAppWidgetIds(new ComponentName(Main.this, Widget.class)).length; }
+        @JavascriptInterface public boolean pin() { try { AppWidgetManager m = AppWidgetManager.getInstance(Main.this); return m.isRequestPinAppWidgetSupported() && m.requestPinAppWidget(new ComponentName(Main.this, Widget.class), null, null); } catch (Exception e) { return false; } }
+
+        @JavascriptInterface public String folder() { return folderName(); }
+        @JavascriptInterface
+        public void pickFolder() {
+            try { startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
+                    .putExtra(DocumentsContract.EXTRA_INITIAL_URI, DocumentsContract.buildDocumentUri("com.android.externalstorage.documents", "primary:Documents")), FOLDER); }
+            catch (Exception e) { js("window.__folder&&__folder('')"); }
+        }
+        @JavascriptInterface
+        public void forget() {
+            Uri t = tree();
+            if (t != null) try { getContentResolver().releasePersistableUriPermission(t, Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION); } catch (Exception ignored) { }
+            getSharedPreferences("app", 0).edit().remove("tree").commit();
+        }
+        /** Backups arrive in pieces, are finished here first, then copied across. */
+        @JavascriptInterface
+        public void keep(String name, String part, boolean first, boolean last) {
+            File f = new File(getCacheDir(), "backup.part");
+            boolean ok = true;
+            try (FileOutputStream o = new FileOutputStream(f, !first)) { o.write(part.getBytes(StandardCharsets.UTF_8)); } catch (IOException e) { ok = false; }
+            if (!last) return;
+            boolean done = ok && put(name.replaceAll("[^\\w. -]", ""), f);
+            f.delete();
+            js("window.__kept&&__kept(" + done + ")");
+        }
 
         @JavascriptInterface
         public String perm() {

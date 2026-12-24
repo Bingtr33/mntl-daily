@@ -2,10 +2,13 @@
 # Lays the files out the way Android expects, in ./build-app. Run from the android folder.
 set -e
 B=build-app; rm -rf $B; M=$B/src/main; J=$M/java/com/staymntl/daily; R=$M/res
-mkdir -p $J $M/assets/web $R/values $R/values-night $R/xml $R/drawable-nodpi $R/mipmap-anydpi-v26
-cp build.gradle settings.gradle $B; cp AndroidManifest.xml $M; cp Main.java Remind.java Shared.java $J
-cp ../index.html ../app.css ../native.js ../content.js ../dot3d.js ../dot.js ../play.js ../ai.js ../pet.js ../app.js ../sw.js ../manifest.webmanifest ../fit-*.webp ../fit-edges.bin ../*.woff2 ../*.png $M/assets/web
+mkdir -p $R/layout $R/drawable $J $M/assets/web $R/values $R/values-night $R/xml $R/drawable-nodpi $R/mipmap-anydpi-v26
+cp build.gradle settings.gradle $B; cp AndroidManifest.xml $M; cp Main.java Remind.java Shared.java Widget.java $J
+cp ../index.html ../app.css ../native.js ../content.js ../dot3d.js ../dot.js ../play.js ../ai.js ../pet.js ../world.js ../app.js ../sw.js ../manifest.webmanifest ../fit-*.webp ../fit-edges.bin ../*.woff2 ../*.png $M/assets/web
 cp ../icon-maskable.png $R/drawable-nodpi/icon_full.png; cp ../badge.png $R/drawable-nodpi/ic_note.png
+cp face?.xml sc_*.xml widget_bg.xml $R/drawable; cp widget_pic.png $R/drawable-nodpi; cp widget.xml $R/layout; cp widget_info.xml shortcuts.xml $R/xml; cp strings.xml $R/values
+wcol() { printf '<?xml version="1.0" encoding="utf-8"?>\n<resources><color name="w_bg">%s</color><color name="w_ink">%s</color></resources>\n' $2 $3 > $R/$1/widget_colors.xml; }
+wcol values '#FAF7F1' '#0E0E0D'; wcol values-night '#1B1A18' '#EDE8DF'
 style() { cat > $R/$1/style.xml <<X
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
@@ -30,7 +33,7 @@ cat > $R/xml/no_cloud.xml <<X
 X
 cat > $R/mipmap-anydpi-v26/ic_launcher.xml <<X
 <?xml version="1.0" encoding="utf-8"?>
-<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/android">
     <background android:drawable="@android:color/black" />
     <foreground><inset android:drawable="@drawable/icon_full" android:inset="16.6%" /></foreground>
 </adaptive-icon>
