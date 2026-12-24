@@ -27,7 +27,7 @@ Off on the public site until MNTL. sets up its own server. `ai-server.js` has th
 Anton and Inter are used under the SIL Open Font License.
 
 ## The creature
-`pet.js` holds how it grows, fades and dresses. `dot.js` is its body, `dot3d.js` draws it. Clothes are `wear-*.webp`, seven angles each.
+`pet.js` holds how it grows, fades and dresses. `dot.js` is its body, `dot3d.js` draws it. Clothes are `fit-*.webp`, thirteen angles each, turned smoothly in between using `fit-edges.bin`.
 
 ## Android app
 The `android` folder turns this into an installable app. GitHub builds and tries it on an emulator whenever that folder changes, and leaves an unsigned APK on the `apk-build` branch. It shows the live app, so changes here reach phones without a new APK. The signing key is private: never put it in this repo.

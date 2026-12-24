@@ -16,7 +16,8 @@ const gap = (a, b) => Math.round((D(b) - D(a)) / 864e5);
 const weekOf = k => plus(k, -((D(k).getDay() + 6) % 7));
 /* English speakers get their own country's date style; everyone else gets their phone's. */
 const loc = () => /^en/i.test(navigator.language || 'en') ? ({ NZ: 'en-NZ', AU: 'en-AU', US: 'en-US', CA: 'en-CA', GB: 'en-GB', IE: 'en-IE' })[country()] : undefined;
-const fmt = (k, o) => D(k).toLocaleDateString(loc(), o);
+const FM = new Map(); /* date formats are slow to make, so each is made once */
+const fmt = (k, o) => { const l = loc(), id = l + JSON.stringify(o); let f = FM.get(id); if (!f) FM.set(id, f = new Intl.DateTimeFormat(l, o)); return f.format(D(k)); };
 const dname = k => fmt(k, { weekday: 'long' });
 const hash = s => { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0; };
 const pick = (a, seed) => a[hash(seed) % a.length];
@@ -32,10 +33,11 @@ const HOSTED = /(^|\.)github\.io$|^localhost$|^127\.|staymntl\.com$/.test(locati
 
 /* ---------- Saved state ---------- */
 const KEY = 'mntl-daily';
-const FRESH = () => ({ v: 1, on: false, name: '', goals: [], pace: 2, why: '', gl: [], glSeen: '', ai: null, aiN: null, cMan: '', cSeen: '', theme: 'auto', sound: true, haptic: true, rem: { amOn: false, am: '08:00', pmOn: false, pm: '20:30' }, entries: [], moves: [], letters: [], got: {}, breaths: 0, plan: null, edge: null, draft: null, lock: null, recap: '', saved: 0, tip: 0, skin: 0, pet: { name: '', hat: '', eye: '', top: '', seen: null, stage: 0 }, plays: [], habits: [], hlog: {}, bday: {}, sess: [], best: {}, set: null, phone: null, lvSeen: 0 });
+const FRESH = () => ({ v: 1, on: false, name: '', goals: [], pace: 2, why: '', gl: [], glSeen: '', ai: null, aiN: null, cMan: '', cSeen: '', theme: 'auto', sound: true, haptic: true, rem: { amOn: false, am: '08:00', pmOn: false, pm: '20:30' }, entries: [], moves: [], letters: [], got: {}, breaths: 0, plan: null, edge: null, draft: null, lock: null, recap: '', saved: 0, tip: 0, skin: 0, pet: { name: '', hat: '', eye: '', top: '', neck: '', hand: '', feet: '', pal: '', best: 0, fresh: [], seen: null, stage: 0 }, plays: [], habits: [], hlog: {}, bday: {}, sess: [], best: {}, set: null, phone: null, lvSeen: 0 });
 /* Worked out from the phone's time zone each time the app opens, so it follows people when they travel. No location access needed. */
 const country = () => S.cMan || guess();
-function guess() {
+let gsAt = -1e9, gsV = ''; function guess() { const n = performance.now(); if (n - gsAt > 5000 || document.hidden) { gsV = place(); gsAt = n; } return gsV; }
+function place() {
   let z = ''; try { z = Intl.DateTimeFormat().resolvedOptions().timeZone; } catch { }
   if (/Auckland|Chatham/.test(z)) return 'NZ'; if (/^Australia/.test(z)) return 'AU';
   if (/Toronto|Vancouver|Edmonton|Winnipeg|Halifax|St_Johns|Regina|Montreal|Moncton|Whitehorse|Yellowknife|Iqaluit/.test(z)) return 'CA';
@@ -44,7 +46,11 @@ function guess() {
 }
 let S = FRESH(), memOnly = false, ver = 0;
 function load() { try { const r = localStorage.getItem(KEY); if (r) { const o = JSON.parse(r), f = FRESH(); S = { ...f, ...o, rem: { ...f.rem, ...o.rem }, pet: { ...f.pet, ...o.pet } }; if (o.focus && !(o.goals || []).length) S.goals = [{ steady: 'think', brave: 'back', start: 'start', people: 'people', rough: 'rough' }[o.focus]].filter(Boolean); } localStorage.setItem(KEY + '-t', '1'); } catch { memOnly = true; } }
-function save() { ver++; try { localStorage.setItem(KEY, JSON.stringify(S)); } catch { if (!memOnly) toast('This browser isn’t letting the app save. Back up from Settings.'); memOnly = true; } }
+let saving = 0;
+/* Writing waits a moment so typing never stutters, and always happens before the app is hidden or closed. */
+function save() { ver++; if (!saving) saving = setTimeout(flush, 180); }
+function flush() { if (!saving) return; clearTimeout(saving); saving = 0; try { localStorage.setItem(KEY, JSON.stringify(S)); } catch { if (!memOnly) toast('This browser isn’t letting the app save. Back up from Settings.'); memOnly = true; } }
+addEventListener('pagehide', flush); addEventListener('freeze', flush); document.addEventListener('visibilitychange', () => document.hidden && flush());
 
 /* Photos, and the few settings the reminder worker needs, live in IndexedDB. */
 let DB; const idb = () => DB ||= new Promise((ok, no) => { const q = indexedDB.open(KEY, 1); q.onupgradeneeded = () => { q.result.createObjectStore('photos'); q.result.createObjectStore('kv'); }; q.onsuccess = () => ok(q.result); q.onerror = () => no(q.error); });
@@ -72,7 +78,7 @@ function stats() {
     words: E.reduce((n, e) => n + words(e.text) + (e.wins || []).reduce((x, y) => x + words(y), 0), 0), wins: E.reduce((n, e) => n + (e.wins || []).filter(Boolean).length, 0),
     kinds: new Set(M.map(m => m.kind).filter(k => KINDS[k])).size, twice: M.filter(m => m.twice).length, people: M.filter(m => m.kind === 'people').length, edges: M.filter(m => m.src === 'edge').length,
     heavy: E.filter(e => e.mood === 0).length, breaths: S.breaths, letters: S.letters.length, opened: S.letters.filter(l => l.read).length, feels: new Set(E.flatMap(e => e.feels || [])).size,
-    early: M.filter(m => { const h = new Date(m.ts).getHours(); return h >= 4 && h < 8; }).length
+    keepy: (S.pet && S.pet.best) || 0, early: M.filter(m => { const h = new Date(m.ts).getHours(); return h >= 4 && h < 8; }).length
   };
   let lv = 0, need = 100, base = 0; while (pts >= base + need && lv < LEVELS.length - 1) { base += need; lv++; need = Math.round(need * 1.25 / 10) * 10; }
   memo.lv = lv; memo.lvP = lv === LEVELS.length - 1 ? 1 : (pts - base) / need; memo.lvLeft = base + need - pts;
@@ -82,7 +88,7 @@ const ALLM = MILES.flatMap(g => g[1]);
 function newMiles() { const s = stats(), out = ALLM.filter(m => !S.got[m[0]] && s[m[3]] >= m[4]); if (out.length) { out.forEach(m => S.got[m[0]] = Date.now()); save(); } return out; }
 /* Anything new to celebrate: levels first, then milestones. */
 function prizes() { const s = stats(), out = []; if (s.lv > S.lvSeen) out.push({ lv: s.lv }); if (s.lv !== S.lvSeen) { S.lvSeen = Math.max(S.lvSeen, s.lv); save(); } const g = petNow().i; if (g > (S.pet.stage || 0)) { S.pet.stage = g; out.push({ grew: g }); save(); }
-  const own = WEAR.filter(owns).map(w => w[0]); if (!S.pet.seen) S.pet.seen = own; const fresh = own.filter(id => !S.pet.seen.includes(id)); if (fresh.length) { S.pet.seen = [...S.pet.seen, ...fresh]; fresh.forEach(id => out.push({ wear: id })); save(); } return out.concat(newMiles()); }
+  const own = WEAR.filter(owns).map(w => w[0]); if (!S.pet.seen) S.pet.seen = own; const fresh = own.filter(id => !S.pet.seen.includes(id)); if (fresh.length) { S.pet.seen = [...S.pet.seen, ...fresh]; S.pet.fresh = [...(S.pet.fresh || []), ...fresh]; if (fresh.length > 2) out.push({ wear: fresh[0], many: fresh.length }); else fresh.forEach(id => out.push({ wear: id })); save(); } return out.concat(newMiles()); }
 function praise() { const nm = prizes(); if (nm.length) celebrate(nm); return nm.length > 0; }
 const reflected = () => S.entries.find(e => e.day === today() && e.type === 'reflect');
 
@@ -103,7 +109,7 @@ const segSet = (s, b) => { $$('button', s).forEach((x, i) => { x.setAttribute('a
 const skinFor = m => SKINS.findIndex((s, i) => i && m[3] === 'days' && s[1] === m[4]);
 function wear(i) { S.skin = i; save(); tone('go'); LOOK.x = 0; buzz([20, 30, 40]); }
 let stills = [];
-function skinStill(cv, i) { const q = Math.min(devicePixelRatio || 1, 2), b = 74; cv.width = cv.height = b * q; const c = cv.getContext('2d'), g = GL3.off ? null : GL3.draw({ w: b, h: b, R: b * .41, t: 2.4 + i, sx: 1, sy: 1, sag: 0, wob: .012, dent: 0, pt: [0, 0], ox: 0, oy: 0, sats: [], skin: i, li: 1 }); if (g) c.drawImage(g, 0, 0, cv.width, cv.height); else { c.fillStyle = [OR, '#e0623a', BONE, OR, '#2a2825', '#7a2408', '#a9a294'][i]; c.beginPath(); c.arc(cv.width / 2, cv.width / 2, cv.width * .41, 0, 7); c.fill(); } }
+function skinStill(cv, i) { const q = Math.min(devicePixelRatio || 1, 2), b = 74; cv.width = cv.height = b * q; const c = cv.getContext('2d'), g = GL3.off ? null : GL3.draw({ w: b, h: b, R: b * .41, t: 2.4 + i, sx: 1, sy: 1, sag: 0, wob: .012, dent: 0, pt: [0, 0], ox: 0, oy: 0, sats: [], skin: i, li: 1 }); if (g) c.drawImage(g, 0, 0, GL3.W, GL3.H, 0, 0, cv.width, cv.height); else { c.fillStyle = [OR, '#e0623a', BONE, OR, '#2a2825', '#7a2408', '#a9a294'][i]; c.beginPath(); c.arc(cv.width / 2, cv.width / 2, cv.width * .41, 0, 7); c.fill(); } }
 
 /* ---------- Layers: full screens and sheets, closed by Back, Escape or the cross ---------- */
 const LAY = [];
@@ -111,12 +117,12 @@ let after = null;
 function layer(html, o = {}) {
   const el = document.createElement('div'); el.className = 'layer ' + (o.cls || ''); el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', o.label || 'Panel'); el.tabIndex = -1;
   el.innerHTML = html; if (o.at) { el.style.setProperty('--x', o.at[0] + 'px'); el.style.setProperty('--y', o.at[1] + 'px'); el.classList.add('wipe'); }
-  el._from = document.activeElement; el._o = o; $('#layers').append(el); LAY.push(el); if (el.classList.contains('isSheet')) { dragSheet(el); $('#app').classList.add('back'); } else if (!o.stay) edgeBack(el);
+  el._from = document.activeElement; el._o = o; $('#layers').append(el); LAY.push(el); el.classList.add('fresh'); setTimeout(() => el.classList.remove('fresh'), 1000); GL3.quiet = performance.now() + 700; if (el.classList.contains('isSheet')) { dragSheet(el); $('#app').classList.add('back'); } else if (!o.stay) edgeBack(el);
   $('#app').inert = true; LAY.slice(0, -1).forEach(l => l.inert = true);
   try { history.pushState({ l: LAY.length }, '', location.hash || '#today'); } catch { }
   el.focus({ preventScroll: true }); return el;
 }
-function drop() { const el = LAY.pop(); if (!el) return; if (!LAY.some(l => l.classList.contains('isSheet'))) $('#app').classList.remove('back'); el._o.gone && el._o.gone(); el.classList.add('bye'); el.inert = true; setTimeout(() => el.remove(), RM.matches ? 0 : 340); const up = LAY[LAY.length - 1]; if (up) up.inert = false; else { $('#app').inert = false; render(); } try { el._from && el._from.isConnected && el._from.focus({ preventScroll: true }); } catch { } }
+function drop() { const el = LAY.pop(); if (!el) return; if (!LAY.some(l => l.classList.contains('isSheet'))) $('#app').classList.remove('back'); el._o.gone && el._o.gone(); el.classList.add('bye'); el.inert = true; setTimeout(() => el.remove(), RM.matches ? 0 : 340); const up = LAY[LAY.length - 1]; if (up) up.inert = false; else { $('#app').inert = false; if (drawn !== ver + today()) setTimeout(() => { if (!LAY.length && drawn !== ver + today()) render(); }, RM.matches ? 0 : 240); } wakeDots(); GL3.quiet = performance.now() + 700; try { el._from && el._from.isConnected && el._from.focus({ preventScroll: true }); } catch { } }
 function close(then) { after = then || null; if (history.state && history.state.l) history.back(); else { drop(); done(); } }
 function done() { const f = after; after = null; f && f(); }
 addEventListener('popstate', () => { const want = (history.state && history.state.l) || 0; let hit = false; while (LAY.length > want) { drop(); hit = true; } if (hit) done(); });
@@ -184,7 +190,7 @@ V.today = root => {
   <p class="quote">${esc(pick(LINES, t + 'ln'))}<button data-a="shareline" aria-label="Share this line">${ICON('M12 15V4M8 8l4-4 4 4M5 13v7h14v-7')}</button></p>
   </div>${foot()}`;
   const o = $('#orb'), cs = getComputedStyle(document.documentElement); if (root.classList.contains('enter')) reveal($('.hero h1', root));
-  hero = new Dot($('#dot'), { r: .235, cy: .6, live: 1, alive: 1, shadow: cs.getPropertyValue('--shade').trim() });
+  if (held3) { hero = held3; held3 = null; $('#dot').replaceWith(hero.cv); hero.o.shadow = cs.getPropertyValue('--shade').trim(); hero.refresh(); hero.size(); hero.kick(); } else hero = new Dot($('#dot'), { r: .235, cy: .6, live: 1, alive: 1, shadow: cs.getPropertyValue('--shade').trim() });
   if (petNow().v > .69) hero.mood(r && r.mood != null ? Math.max(1, r.mood) : 2, 1); if (JUST != null) { setTimeout(() => hero && hero.hop(.11), 350); JUST = null; } else if (root.classList.contains('enter')) setTimeout(() => hero && hero.hop(.06), 260);
   holdable(o, hero, () => { const b = o.getBoundingClientRect(), at = [b.left + b.width / 2, b.top + b.height / 2]; unlockAudio(); tone('go'); buzz([20, 40, 30]); r ? note({ at }) : reflect(at); }, ms => { if (ms < 260) { hero.boop(); tone('pop'); buzz([8, 30, 12]); return; } if (ms < 950) { const c = $('#cue'); c.textContent = 'Keep holding, it’s waking up'; c.classList.remove('nod'); void c.offsetWidth; c.classList.add('nod'); } });
 };
@@ -240,7 +246,7 @@ function reflect(at) {
   const order = S.pace === 1 ? [0, 2, 5] : [0, 1, 2, 3, 4, 5], last = order.length - 1; $('.pips', L).innerHTML = '<li></li>'.repeat(order.length);
   let leave;
   function show() { dot && dot.kill(); dot = null; nx.hidden = sk.hidden = false; nx.textContent = 'Next'; sk.style.visibility = d.step === 0 ? 'hidden' : ''; $$('.pips li', L).forEach((p, i) => p.className = i < d.step ? 'on' : i === d.step ? 'on now' : ''); leave = steps[order[d.step]](); st.scrollTop = 0; const h = $('h1', st); if (h) { reveal(h); h.tabIndex = -1; h.focus({ preventScroll: true }); } }
-  function go(n) { leave && leave(); leave = null; d.step = Math.max(0, Math.min(last, d.step + n)); keep(); show(); }
+  function go(n) { leave && leave(); leave = null; d.step = Math.max(0, Math.min(last, d.step + n)); L.style.setProperty('--sd', n < 0 ? -1 : 1); keep(); show(); }
   nx.onclick = () => { tone('step'); go(1); }; sk.onclick = () => go(1);
   $('.pips', L).onclick = e => { const i = $$('.pips li', L).indexOf(e.target); if (i >= 0 && i < d.step) go(i - d.step); };
   function seal() {
@@ -358,9 +364,9 @@ function levelUp(lv, rest) {
 /* It grew, or there's something new in the wardrobe. */
 function petNews(m, rest) {
   const w = m.wear && WEAR.find(x => x[0] === m.wear), on = w ? { ...S.pet, [w[2]]: w[0] } : S.pet;
-  const L = layer(`<div class="cel"><canvas></canvas><div class="ct1"><p class="k">${w ? 'New in the wardrobe' : esc(pn()) + ' grew'}</p><h1>${w ? w[1] : STAGES[m.grew][1]}</h1><p>${w ? (w[3] === 'xmas' ? 'Only comes round in December.' : `${w[5] || 'Yours'}. Done.`) : STAGES[m.grew][3]}</p></div><div class="act"><button class="btn big" id="cn">${w ? 'Put it on' : rest.length ? 'Next' : 'Done'}</button>${w ? '<button class="btn t" id="cl">Later</button>' : ''}</div></div>`, { cls: 'full ink', label: w ? 'New: ' + w[1] : pn() + ' grew', gone: () => d.kill() }), d = new Dot($('.cel > canvas', L), { r: .25, cy: .62, live: 1, alive: 1, shadow: 'rgba(0,0,0,.5)', wear: on });
+  const L = layer(`<div class="cel"><canvas></canvas><div class="ct1"><p class="k">${w ? 'New in the wardrobe' : esc(pn()) + ' grew'}</p><h1>${m.many ? m.many + ' new things' : w ? w[1] : STAGES[m.grew][1]}</h1><p>${m.many ? 'All yours. Go and try them on.' : w ? (w[3] === 'xmas' ? 'Only comes round in December.' : `${w[5] || 'Yours'}. Done.`) : STAGES[m.grew][3]}</p></div><div class="act"><button class="btn big" id="cn">${m.many ? 'Have a look' : w ? 'Put it on' : rest.length ? 'Next' : 'Done'}</button>${w ? '<button class="btn t" id="cl">Later</button>' : ''}</div></div>`, { cls: 'full ink', label: w ? 'New: ' + w[1] : pn() + ' grew', gone: () => d.kill() }), d = new Dot($('.cel > canvas', L), { r: .23, cy: .62, live: 1, alive: 1, shadow: 'rgba(0,0,0,.5)', wear: on });
   if (!w) { d.scale = .55; d.ease = .05; d.scaleTo = 1; d.mood(4); } else { d.mood(3); setTimeout(() => d.dressed(), 500); } reveal($('h1', L)); tone('mile'); buzz([30, 50, 30, 50, 90]); setTimeout(() => LAY.includes(L) && FX.burst(innerWidth / 2, innerHeight * .4, 90), 420);
-  const go = () => close(() => rest.length ? celebrate(rest) : firstRemind()); $('#cn', L).onclick = () => { if (w && S.pet[w[2]] !== w[0]) putOn(w[0]); go(); }; const l = $('#cl', L); if (l) l.onclick = go; $('#cn', L).focus({ preventScroll: true });
+  const go = () => close(() => rest.length ? celebrate(rest) : firstRemind()); $('#cn', L).onclick = () => { if (m.many) return close(() => rest.length ? celebrate(rest) : wardrobe()); if (w && S.pet[w[2]] !== w[0]) putOn(w[0]); go(); }; const l = $('#cl', L); if (l) l.onclick = go; $('#cn', L).focus({ preventScroll: true });
 }
 async function shareMile(m) {
   const c = document.createElement('canvas'); c.width = 1080; c.height = 1350; const g = c.getContext('2d'); g.fillStyle = INK; g.fillRect(0, 0, 1080, 1350);
@@ -402,7 +408,7 @@ V.progress = root => {
   <section class="sec"><header class="sh"><h2>Mood</h2><span>Last 30 days</span></header><div class="card">${A.filter(a => gap(a[0], t) < 30).length > 1 ? `<div id="trend"></div>${tell ? `<p class="mu">${tell}</p>` : ''}` : '<p class="mu">Reflect on two days and your mood starts drawing itself here.</p>'}${top.length ? `<div class="fb">${top.map(f => `<div><span>${f[0]}</span><i style="width:${f[1] / top[0][1] * 100}%"></i><b>${f[1]}</b></div>`).join('')}</div>` : ''}</div></section>
   <section class="sec"><header class="sh"><h2>Your year</h2>${first ? `<span>Since ${fmt(first, { day: 'numeric', month: 'short' })}</span>` : ''}</header><div class="card"><div class="wall">${wall(first, s, dayMood)}</div><p class="keyl">${MOODS.map((m, i) => `<span><i class="md m${i}"></i>${m.n}</span>`).join('')}</p></div></section></div>${foot()}`;
   if (root.classList.contains('enter')) { countUp(root); reveal($('.ph h1', root)); }
-  trend(dayMood, t); const W = $('.wall svg'); if (W) W.onclick = e => { const k = e.target.dataset && e.target.dataset.k, en = k && E.find(x => x.day === k); if (en) openEntry(en.id); };
+  requestAnimationFrame(() => trend(dayMood, t)); const W = $('.wall svg'); if (W) W.onclick = e => { const k = e.target.dataset && e.target.dataset.k, en = k && E.find(x => x.day === k); if (en) openEntry(en.id); };
 };
 
 /* ---------- What you're here for ---------- */
@@ -420,7 +426,7 @@ V.toolkit = root => {
   const e = edgeNow(), T = (a, ic, t, s) => `<button class="tl" data-a="${a}"><i class="gi">${ICON(ic)}</i><b>${t}</b><small>${s}</small></button>`, g = goodThings().length, lt = S.letters.filter(l => !l.read && l.open <= today()).length;
   root.innerHTML = `<div class="pg"><header class="ph"><h1>Toolkit<i>.</i></h1></header>
   <section class="card bos${e.done ? ' did' : ''}"><p class="k">This week’s stretch<em>${e.done ? 'Done' : '+100'}</em></p><h2>${esc(EDGES[e.i][0])}</h2>${e.done ? '' : `<p>${esc(EDGES[e.i][1])}</p><div class="row"><button class="btn sm" data-a="edgedone">I did it</button><button class="btn t sm" data-a="edgeswap">Different one</button></div>`}</section>
-  ${forYou()}<div class="tls">${T('breathtool', GI.breath, 'Breathe', 'Three patterns')}${T('focustool', GI.hold, 'Focus', 'One thing, timed')}${T('decktool', 'M7 4h10v14H7zM4 7v14h10', 'Pick a move', 'A stack of small ones')}${T('ownmove', GI.reflex, 'Stop putting it off', 'Five seconds, go')}${T('jartool', GI.good, 'Good things', g ? n1(g, 'saved', 'saved') : 'For hard days')}${T('letterstool', 'M4 6h16v12H4zM4 7l8 6 8-6', 'Letters', lt ? 'One’s ready to open' : 'To future you')}${T('recap', 'M4 5h16v14H4zM10 9l5 3-5 3z', 'Your week', 'Played back')}${T('ward', HANGER, 'Wardrobe', n1(WEAR.filter(owns).length, 'thing') + ' to wear')}</div>
+  ${forYou()}<div class="tls">${T('breathtool', GI.breath, 'Breathe', 'Three patterns')}${T('focustool', GI.hold, 'Focus', 'One thing, timed')}${T('decktool', 'M7 4h10v14H7zM4 7v14h10', 'Pick a move', 'A stack of small ones')}${T('ownmove', GI.reflex, 'Stop putting it off', 'Five seconds, go')}${T('jartool', GI.good, 'Good things', g ? n1(g, 'saved', 'saved') : 'For hard days')}${T('letterstool', 'M4 6h16v12H4zM4 7l8 6 8-6', 'Letters', lt ? 'One’s ready to open' : 'To future you')}${T('recap', 'M4 5h16v14H4zM10 9l5 3-5 3z', 'Your week', 'Played back')}${T('ward', HANGER, 'Wardrobe', n1(WEAR.filter(owns).length, 'thing') + ' to wear')}${T('keep', 'M12 9a5 5 0 1 0 .01 0M5 21c2-3 12-3 14 0M12 2v3', 'Keep it up', S.pet.best ? 'Best ' + S.pet.best : 'Head the ball')}</div>
   <button class="nc hp" data-a="help"><span><b>Need to talk to someone?</b><small>Real people, free, right now${country() !== 'XX' ? `, in ${country() === 'US' ? 'the United States' : country() === 'GB' ? 'the UK' : HELP[country()].n}` : ''}</small></span>${CHEV}</button></div>`;
   if (root.classList.contains('enter')) reveal($('.ph h1', root));
 };
@@ -460,7 +466,7 @@ function recap() {
   const L = layer(`<div class="rec"><ol class="pips">${P.map(() => '<li></li>').join('')}</ol><button class="ib" data-a="close" aria-label="Close">${X}</button><button class="tap l" aria-label="Back"></button><button class="tap r" aria-label="Next"></button><div class="rs" aria-live="polite"></div></div>`, { cls: 'full hot', at: [innerWidth / 2, innerHeight / 2], label: 'Your week' });
   let wk = null; const fillWk = () => { const b = $('.wkai', L); if (!b || !wk) return; b.innerHTML = wk.note ? `<small class="by"><i class="spark"></i>AI reply</small><h1>${esc(wk.title || 'This week')}<i>.</i></h1><p class="ty">${typed(wk.note)}</p>${wk.next ? `<p class="nxw">Next week: ${esc(wk.next)}</p>` : ''}` : `<h1>This week<i>.</i></h1><p>${esc(pick(LINES, t + 'wk'))}</p>`; };
   if (aiOn() && E.length > 1) askAI('week', { days: safe.map(e => ({ day: dname(e.day), mood: e.mood != null ? MOODS[e.mood].n : '', feelings: e.feels, did: e.wins, wrote: String(e.text || '').slice(0, 260) })), moves: M.map(m => m.text).slice(-8), here_for: goalsFor() }).then(r => { wk = r && !r.care ? r : {}; if (L.isConnected) fillWk(); });
-  const go = n => { i = Math.max(0, Math.min(P.length - 1, i + n)); $('.rs', L).innerHTML = `<div class="s">${P[i]}</div>`; reveal($('.rs h1', L)); fillWk(); buzz(8); $$('.pips li', L).forEach((p, j) => p.className = j <= i ? 'on' : ''); tone('step'); if (i === P.length - 1) setTimeout(() => FX.burst(innerWidth / 2, innerHeight * .4, 90, [INK, BONE]), 200); };
+  const go = n => { i = Math.max(0, Math.min(P.length - 1, i + n)); L.style.setProperty('--sd', n < 0 ? -1 : 1); $('.rs', L).innerHTML = `<div class="s">${P[i]}</div>`; reveal($('.rs h1', L)); fillWk(); buzz(8); $$('.pips li', L).forEach((p, j) => p.className = j <= i ? 'on' : ''); tone('step'); if (i === P.length - 1) setTimeout(() => FX.burst(innerWidth / 2, innerHeight * .4, 90, [INK, BONE]), 200); };
   $('.tap.l', L).onclick = () => go(-1); $('.tap.r', L).onclick = () => go(1); L.onkeydown = e => { if (e.key === 'ArrowRight') go(1); if (e.key === 'ArrowLeft') go(-1); }; go(0);
 }
 
@@ -541,7 +547,7 @@ async function restore(f) {
     const o = JSON.parse(await f.text()); if (o.app !== KEY || !Array.isArray(o.state.entries)) throw 0; const isDay = k => /^\d{4}-\d\d-\d\d$/.test(k), str = v => typeof v === 'string' ? v : '', clean = { entries: e => ({ id: str(e.id).replace(/\W/g, '') || uid(), ts: +e.ts || +D(e.day), day: e.day, type: e.type === 'reflect' ? 'reflect' : 'note', mood: [0, 1, 2, 3, 4].includes(e.mood) ? e.mood : null, feels: (e.feels || []).filter(x => FEELS.includes(x)), wins: (e.wins || []).map(str), prompt: str(e.prompt), text: str(e.text), move: str(e.move), photo: str(e.photo).replace(/\W/g, '') || null, ...(e.ai ? { ai: str(e.ai) } : {}), ...(e.fav ? { fav: true } : {}), ...(e.care ? { care: 1 } : {}) }), moves: m => ({ id: str(m.id).replace(/\W/g, '') || uid(), ts: +m.ts || +D(m.day), day: m.day, text: str(m.text), kind: str(m.kind), src: str(m.src), ...(m.twice ? { twice: 1 } : {}) }), letters: l => ({ id: str(l.id).replace(/\W/g, '') || uid(), ts: +l.ts || Date.now(), open: l.open, text: str(l.text), ...(l.read ? { read: 1 } : {}) }) };
     let n = 0; for (const k in clean) { const have = new Set(S[k].map(x => x.id)); (o.state[k] || []).filter(x => x && isDay(k === 'letters' ? x.open : x.day)).map(clean[k]).forEach(x => { if (!have.has(x.id)) { S[k].push(x); have.add(x.id); if (k === 'entries') n++; } }); }
     for (const id in o.photos || {}) { const p = o.photos[id]; if (/^\w+$/.test(id) && /^data:image\/(jpeg|png|webp);base64,/.test(p)) { const [, b] = p.split(','), a = Uint8Array.from(atob(b), c => c.charCodeAt(0)); await putPhoto(id, new Blob([a], { type: 'image/jpeg' })); } }
-    for (const id in o.state.got || {}) if (ALLM.some(m => m[0] === id)) S.got[id] = Math.min(S.got[id] || Infinity, +o.state.got[id] || Date.now()); S.breaths = Math.max(S.breaths, +o.state.breaths || 0); restoreMore(o.state, str, isDay); S.name = S.name || str(o.state.name); if (SKINS[o.state.skin]) S.skin = o.state.skin; { const q = o.state.pet || {}; S.pet.name = S.pet.name || str(q.name).slice(0, 14); ['hat', 'eye', 'top'].forEach(k => { if (WEAR.some(w => w[0] === q[k] && w[2] === k)) S.pet[k] = q[k]; }); if (q.santa) S.pet.santa = 1; S.pet.stage = Math.max(S.pet.stage || 0, +q.stage || 0); if (Array.isArray(q.seen)) S.pet.seen = WEAR.map(w => w[0]).filter(id => q.seen.includes(id)); } if (!S.goals.length && Array.isArray(o.state.goals)) S.goals = o.state.goals.filter(g => GOALS.some(x => x[0] === g)).slice(0, 3); S.why = S.why || str(o.state.why).slice(0, 240); if ([1, 2].includes(o.state.pace)) S.pace = o.state.pace; add2(o.state.gl); S.on = true; save(); newMiles(); S.lvSeen = Math.max(S.lvSeen, stats().lv); save(); syncRem(); close(() => toast(n ? `${n1(n, 'entry', 'entries')} brought back.` : 'Everything in that file was already here.'));
+    for (const id in o.state.got || {}) if (ALLM.some(m => m[0] === id)) S.got[id] = Math.min(S.got[id] || Infinity, +o.state.got[id] || Date.now()); S.breaths = Math.max(S.breaths, +o.state.breaths || 0); restoreMore(o.state, str, isDay); S.name = S.name || str(o.state.name); if (SKINS[o.state.skin]) S.skin = o.state.skin; { const q = o.state.pet || {}; S.pet.name = S.pet.name || str(q.name).slice(0, 14); S.pet.best = Math.max(S.pet.best || 0, +q.best || 0); SLOTS.forEach(k => { if (WEAR.some(w => w[0] === q[k] && w[2] === k)) S.pet[k] = q[k]; }); if (q.santa) S.pet.santa = 1; S.pet.stage = Math.max(S.pet.stage || 0, +q.stage || 0); if (Array.isArray(q.seen)) S.pet.seen = WEAR.map(w => w[0]).filter(id => q.seen.includes(id)); } if (!S.goals.length && Array.isArray(o.state.goals)) S.goals = o.state.goals.filter(g => GOALS.some(x => x[0] === g)).slice(0, 3); S.why = S.why || str(o.state.why).slice(0, 240); if ([1, 2].includes(o.state.pace)) S.pace = o.state.pace; add2(o.state.gl); S.on = true; save(); newMiles(); S.lvSeen = Math.max(S.lvSeen, stats().lv); save(); syncRem(); close(() => toast(n ? `${n1(n, 'entry', 'entries')} brought back.` : 'Everything in that file was already here.'));
   } catch { toast('That isn’t a MNTL. Daily backup file.'); }
 }
 const sha = async v => { const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('mntl' + v)); return [...new Uint8Array(b)].map(x => pad(x.toString(16))).join(''); };
@@ -576,7 +582,7 @@ function onboard() {
   ];
   function finish() { const t = today(); picked.forEach(n => { if (!S.habits.some(h => h.name === n)) S.habits.push({ id: uid(), name: n, days: [0, 1, 2, 3, 4, 5, 6], goal: 1, from: t }); }); if (S.why && !CARE.test(S.why)) S.letters.push({ id: uid(), ts: Date.now(), open: plus(t, 90), text: S.why, why: 1 }); S.on = true; S.set = null; S.pet.seen = WEAR.filter(owns).map(w => w[0]); S.pet.stage = petNow().i; save(); try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch { } }
   const show = () => { dot && dot.kill(); dot = null; nx.hidden = false; nx.textContent = 'Next'; P[i](); bk.style.visibility = i ? '' : 'hidden'; sk.style.visibility = i === 1 || i === 2 || i === 4 ? '' : 'hidden'; $('.pips', L).innerHTML = i ? P.slice(1).map((_, j) => `<li class="${j < i ? 'on' : ''}"></li>`).join('') : ''; st.scrollTop = 0; const h = $('h1', st); if (i && h) reveal(h); };
-  const go = n => { tone('step'); buzz(10); i = Math.max(0, Math.min(P.length - 1, i + n)); save(); show(); }; nx.onclick = () => go(1); sk.onclick = () => go(1); bk.onclick = () => go(-1); show();
+  const go = n => { tone('step'); buzz(10); L.style.setProperty('--sd', n < 0 ? -1 : 1); i = Math.max(0, Math.min(P.length - 1, i + n)); save(); show(); }; nx.onclick = () => go(1); sk.onclick = () => go(1); bk.onclick = () => go(-1); show();
 }
 
 /* ---------- Add button ---------- */
@@ -593,7 +599,7 @@ const A = {
   play: el => openChallenge(+el.dataset.i), hab: el => tickHabit(el.dataset.id), habinfo: el => habitInfo(el.dataset.id), newhabit: () => editHabit(), allhabits: () => sheet('All habits', `<div class="grp">${S.habits.map(h => `<button class="gr1" data-a="s-hab" data-id="${h.id}"><span><b>${esc(h.name)}</b><small>${h.days.length === 7 ? 'Every day' : n1(h.days.length, 'day') + ' a week'}</small></span>${CHEV}</button>`).join('')}</div>`),
   reflect: el => reflect(mid(el)), settings, install: installHelp, notip: () => { S.tip = 1; save(); render(true); }, recap, jar, letter: el => readLetter(el.dataset.id), open: el => openEntry(el.dataset.id), mile: el => mile(el.dataset.id), miles: allMiles, points: () => location.hash = 'progress',
   goals: () => goalPick(), goalrate: el => { S.gl.push({ g: el.dataset.g, day: today(), v: +el.dataset.v }); save(); const G = el.parentNode; $$('button', G).forEach((b, i) => setTimeout(() => { if (i < +el.dataset.v) { b.classList.add('on'); tone('coin'); buzz(8); } }, i * 70)); coinN = 0; setTimeout(() => { const y = $('#view').scrollTop; render(true); $('#view').scrollTop = y; toast(+el.dataset.v > 3 ? 'Good. Keep doing whatever that is.' : +el.dataset.v > 1 ? 'Noted. Small moves add up.' : 'Fair. It’s early.'); }, 900); }, aimenu: aiMenu, notenow: () => note(), 's-help': () => close(() => A.help()),
-  breathtool: breatheTool, focustool: focusTool, decktool: deckTool, ownmove: ownMove, jartool: jarTool, ward: wardrobe, pet: petSheet, 's-ward': () => close(wardrobe), letterstool: lettersTool,
+  breathtool: breatheTool, focustool: focusTool, decktool: deckTool, ownmove: ownMove, jartool: jarTool, ward: wardrobe, pet: petSheet, 's-ward': () => close(wardrobe), 's-keep': () => close(keepUp), keep: () => keepUp(), letterstool: lettersTool,
   goplan: el => moveNow({ text: S.plan.text, kind: 'courage', src: 'plan' }, mid(el)), planno: () => { S.plan = null; save(); render(true); },
   shareline: () => shareLine(pick(LINES, today() + 'ln')), 
   edgeswap: () => { S.edge.i = (S.edge.i + 5) % EDGES.length; save(); tone('tap'); const y = $('#view').scrollTop; render(true); $('#view').scrollTop = y; }, edgedone: () => note({ edge: EDGES[S.edge.i][0], title: 'Your stretch', lead: 'How was it?' }),
@@ -613,15 +619,18 @@ const TABS = ['today', 'journal', 'progress', 'toolkit'], tab = () => { const h 
 let lastTab;
 let lastPts = null, FLY = null, JUST = null;
 /* Points leave where you earned them and land in the total, one by one. */
+let flyRun = 0;
 function head() {
   const s = stats(), was = lastPts, up = was != null && s.pts > was && !LAY.length; lastPts = LAY.length && was != null ? was : s.pts;
   $('#topR').innerHTML = `<button class="pp" data-a="points" aria-label="${num(s.pts)} points"><i></i><span>${num(up ? was : s.pts)}</span></button><button class="ib" data-a="settings" aria-label="Settings">${ICON('M4 8h9M17 8h3M15 6v4M4 16h3M11 16h9M9 14v4')}</button>`;
-  if (!up) return; if (RM.matches) { $('.pp span').textContent = num(s.pts); return; } const n = Math.min(12, 3 + Math.floor((s.pts - was) / 8)), from = FLY || [innerWidth / 2, innerHeight * .42]; FLY = null; coinN = 0;
+  if (!up) return; if (RM.matches) { $('.pp span').textContent = num(s.pts); return; } const n = Math.min(12, 3 + Math.floor((s.pts - was) / 8)), from = FLY || [innerWidth / 2, innerHeight * .42]; FLY = null; coinN = 0; let landed = 0; const run = ++flyRun;
   for (let i = 0; i < n; i++) setTimeout(() => { const pp = $('.pp i'); if (!pp) return; const b = pp.getBoundingClientRect(), o = document.createElement('i'); o.className = 'orbf'; document.body.append(o); const X0 = from[0] + (Math.random() - .5) * 60, Y0 = from[1] + (Math.random() - .5) * 40, X1 = b.left + 5, Y1 = b.top + 5, cx = X0 + (Math.random() - .5) * 220, cy = Y0 - 60 - Math.random() * 120, t0 = performance.now(), ms = 520 + Math.random() * 160;
-    const f = t => { const u = Math.min(1, (t - t0) / ms), e = u * u * (3 - 2 * u), v = 1 - e; o.style.transform = `translate(${v * v * X0 + 2 * v * e * cx + e * e * X1}px, ${v * v * Y0 + 2 * v * e * cy + e * e * Y1}px) scale(${1.3 - e * .5})`; if (u < 1) return requestAnimationFrame(f); o.remove(); const p = $('.pp'); if (!p) return; $('span', p).textContent = num(Math.round(was + (s.pts - was) * (i + 1) / n)); p.classList.remove('up'); void p.offsetWidth; p.classList.add('up'); tone('coin'); buzz(6); }; requestAnimationFrame(f); }, 160 + i * 55);
+    const f = t => { const u = Math.min(1, (t - t0) / ms), e = u * u * (3 - 2 * u), v = 1 - e; o.style.transform = `translate(${v * v * X0 + 2 * v * e * cx + e * e * X1}px, ${v * v * Y0 + 2 * v * e * cy + e * e * Y1}px) scale(${1.3 - e * .5})`; if (u < 1) return requestAnimationFrame(f); o.remove(); const p = $('.pp'); if (!p) return; $('span', p).textContent = num(run === flyRun ? Math.round(was + (s.pts - was) * ++landed / n) : stats().pts); p.classList.remove('up'); void p.offsetWidth; p.classList.add('up'); tone('coin'); buzz(6); }; requestAnimationFrame(f); }, 160 + i * 55);
 }
+let drawn = '', held3 = null; /* the creature carries on through a redraw instead of starting again */
 function render(still) {
-  if (LAY.length || !S.on) return; const t = tab(), v = $('#view'), i = TABS.indexOf(t); hero && hero.kill(); hero = null; head();
+  if (LAY.length || !S.on) return; const t = tab(), v = $('#view'), i = TABS.indexOf(t); GL3.quiet = performance.now() + 700; drawn = ver + today();
+  held3 = t === 'today' && hero && !hero.dead ? hero : null; if (!held3 && hero) hero.kill(); hero = null; head();
   $$('#nav [data-t]').forEach(x => x.dataset.t === t ? x.setAttribute('aria-current', 'page') : x.removeAttribute('aria-current')); $('#nav').style.setProperty('--i', i); $('#ttl').textContent = { today: 'Today', journal: 'Journal', progress: 'Progress', toolkit: 'Toolkit' }[t];
   v.style.setProperty('--dir', i >= TABS.indexOf(lastTab || t) ? 1 : -1); v.className = still === true || lastTab === t ? 'v-' + t : 'v-' + t + ' enter'; V[t](v); if (lastTab !== t) v.scrollTop = 0; lastTab = t; onScroll();
 }
@@ -639,7 +648,7 @@ let rw = innerWidth; addEventListener('resize', () => { if (Math.abs(innerWidth 
 /* The AI layer finished waking up: show its controls if a screen is open. */
 function aiReady() { }
 async function boot() {
-  load(); FX.init(); theme(); if (APP) { new MutationObserver(() => requestAnimationFrame(paintBar)).observe($('#layers'), { childList: true }); matchMedia('(prefers-color-scheme: dark)').addEventListener('change', theme); } try { history.replaceState({ l: 0 }, '', location.hash || '#today'); } catch { }
+  addEventListener('pointerup', () => setTimeout(() => { try { S.sound !== false && unlockAudio(); } catch { } }, 60), { once: true }); load(); FX.init(); theme(); if (/Android/.test(navigator.userAgent) || navigator.deviceMemory < 4) document.documentElement.classList.add('lite'); if (APP) { new MutationObserver(() => requestAnimationFrame(paintBar)).observe($('#layers'), { childList: true }); matchMedia('(prefers-color-scheme: dark)').addEventListener('change', theme); } try { history.replaceState({ l: 0 }, '', location.hash || '#today'); } catch { }
   if (HOSTED && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).then(r => { SW = r; syncRem(); }).catch(() => { });
   const go = new URLSearchParams(location.search).get('go');
   if (!S.on) onboard(); else { render(); if (!lock() && go) { const f = { reflect: () => reflected() ? note() : reflect([innerWidth / 2, innerHeight / 2]), move: () => { const i = todaySet().findIndex(c => !c.done); i < 0 ? deckTool() : openChallenge(i); }, note: () => note() }[go]; f && f(); } if (!LAY.length) phoneBack(); where(); }

@@ -1,20 +1,17 @@
 /* Makes the app open offline, and sends reminders where the phone allows it.
    When you change any file, bump V so everyone gets the new version. */
-const V = 'mntl-daily-6';
-const FILES = ['./', 'index.html', 'app.css', 'native.js', 'content.js', 'dot3d.js', 'dot.js', 'play.js', 'ai.js', 'pet.js', 'app.js', 'anton.woff2', 'inter-400.woff2', 'inter-600.woff2', 'inter-700.woff2', 'icon-192.png', 'badge.png', 'manifest.webmanifest'];
+const V = 'mntl-daily-7', FIT = 'mntl-fit-1';
+const FILES = ['index.html', 'app.css', 'native.js', 'content.js', 'dot3d.js', 'dot.js', 'play.js', 'ai.js', 'pet.js', 'app.js', 'fit-thumbs.webp', 'fit-edges.bin', 'anton.woff2', 'inter-400.woff2', 'inter-600.woff2', 'inter-700.woff2', 'icon-192.png', 'badge.png', 'manifest.webmanifest'];
 
-self.addEventListener('install', e => e.waitUntil(caches.open(V).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting())));
-self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x.startsWith('mntl-daily') && x !== V).map(x => caches.delete(x)))).then(() => self.clients.claim())));
+/* A new version arrives as one complete set, or not at all. */
+self.addEventListener('install', e => e.waitUntil(caches.open(V).then(c => Promise.all(FILES.map(async f => { const r = await fetch(f + '?v=' + V, { cache: 'reload' }); if (!r.ok) throw new Error(f); await c.put(f, r); }))).then(() => self.skipWaiting())));
+self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => (x.startsWith('mntl-daily') && x !== V) || (x.startsWith('mntl-fit') && x !== FIT)).map(x => caches.delete(x)))).then(() => self.clients.claim())));
 
-/* Saved copy straight away, fresh copy quietly for next time. */
+/* The saved copy, straight away. Clothes are saved the first time they're worn and kept between versions. */
 self.addEventListener('fetch', e => {
-  const u = new URL(e.request.url); if (e.request.method !== 'GET' || u.origin !== location.origin) return;
-  const key = e.request.mode === 'navigate' ? 'index.html' : e.request;
-  e.respondWith(caches.open(V).then(async c => {
-    const hit = await c.match(key, { ignoreSearch: true });
-    const net = fetch(e.request).then(r => { if (r.ok) c.put(key, r.clone()); return r; });
-    if (hit) { e.waitUntil(net.catch(() => { })); return hit; } return net;
-  }));
+  const u = new URL(e.request.url); if (e.request.method !== 'GET' || u.origin !== location.origin || !u.href.startsWith(self.registration.scope)) return;
+  const name = u.pathname.split('/').pop() || 'index.html', wear = /^fit-.*\.webp$/.test(name) && name !== 'fit-thumbs.webp';
+  e.respondWith(caches.open(wear ? FIT : V).then(async c => { const hit = await c.match(e.request.mode === 'navigate' ? 'index.html' : name); if (hit) return hit; const r = await fetch(e.request); if (r.ok && wear) c.put(name, r.clone()); return r; }));
 });
 
 const kv = (fn, mode) => new Promise((ok, no) => {
