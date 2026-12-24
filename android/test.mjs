@@ -25,7 +25,7 @@ const pid = () => sh(`pidof ${P}`).trim();
 const log = n => { const L = adb('logcat', '-d'); fs.writeFileSync('out/log.txt', L.split('\n').filter(l => /chromium|staymntl|AndroidRuntime|MNTL|DEBUG|libc|lowmemory|am_kill|am_proc_died|ActivityManager|cr_|WebView/.test(l)).slice(-1500).join('\n')); return L; };
 const alive = async n => { const f = sh('dumpsys activity activities | grep -i topResumed'); const good = f.includes(P) && (await js('1+1')) === 2; ok('still open after ' + n, good, pid() + ' ' + f.trim()); if (!good) { log(); fs.copyFileSync('out/log.txt', `out/log-${n.replace(/\W/g, '')}.txt`); shot('x-' + n.replace(/\W/g, '')); open(); await w(3000); await hook(); await w(6000); } };
 try {
-  adb('root'); await w(4000); adb('wait-for-device'); sh('settings put global window_animation_scale 1'); adb('logcat', '-c');
+  adb('root'); await w(4000); adb('wait-for-device'); sh('settings put global hide_error_dialogs 1'); await w(75000); sh('am force-stop com.google.android.apps.nexuslauncher'); await w(5000); /* a fresh emulator is busy for the first minute */ adb('logcat', '-c');
   // 1. first ever start with no internet
   sh('cmd connectivity airplane-mode enable'); await w(3000); open(); await hook(); await w(9000);
   ok('first start works offline', /MOVE NOW/i.test(await js('document.body.innerText')) && (await js('typeof WEAR')) === 'object', await js('document.querySelector(".layer h1")?.innerText')); shot('1-offline');
