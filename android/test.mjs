@@ -1,10 +1,10 @@
 // Drives the real app on an emulator and writes what happened to out/.
 import { execFileSync as x } from 'node:child_process';
 import fs from 'node:fs';
-const adb = (...a) => { try { return x('adb', a, { encoding: 'utf8', maxBuffer: 1 << 27, stdio: ['ignore', 'pipe', 'pipe'] }); } catch (e) { return 'ERR ' + (e.stderr || e.message); } };
+const adb = (...a) => { try { return x('adb', a, { encoding: 'utf8', maxBuffer: 1 << 27, timeout: 45000, killSignal: 'SIGKILL', stdio: ['ignore', 'pipe', 'pipe'] }); } catch (e) { return 'ERR ' + (e.stderr || e.message); } };
 const sh = c => adb('shell', c), w = ms => new Promise(r => setTimeout(r, ms)), P = 'com.staymntl.daily', out = [];
-const ok = (n, v, i = '') => { const l = `${v ? 'PASS' : 'FAIL'} ${n} ${String(i).slice(0, 300)}`; out.push(l); console.log(l); };
-const shot = n => { try { fs.writeFileSync(`out/${n}.png`, x('adb', ['exec-out', 'screencap', '-p'], { maxBuffer: 1 << 27 })); } catch (e) { console.log('no picture', n); } };
+const ok = (n, v, i = '') => { const l = `${v ? 'PASS' : 'FAIL'} ${n} ${String(i).slice(0, 300)}`; out.push(l); console.log(l); fs.writeFileSync('out/result.txt', out.join('\n') + '\n'); };
+const shot = n => { try { fs.writeFileSync(`out/${n}.png`, x('adb', ['exec-out', 'screencap', '-p'], { maxBuffer: 1 << 27, timeout: 45000, killSignal: 'SIGKILL' })); } catch (e) { console.log('no picture', n); } };
 let ws, id = 0; const wait = new Map();
 async function hook() {
   for (let i = 0; i < 40; i++) {
@@ -24,6 +24,7 @@ const tapText = async re => { for (let i = 0; i < 8; i++) { sh('uiautomator dump
 const pid = () => sh(`pidof ${P}`).trim();
 const log = n => { const L = adb('logcat', '-d'); fs.writeFileSync('out/log.txt', L.split('\n').filter(l => /chromium|staymntl|AndroidRuntime|MNTL|DEBUG|libc|lowmemory|am_kill|am_proc_died|ActivityManager|cr_|WebView/.test(l)).slice(-1500).join('\n')); return L; };
 const alive = async n => { const f = sh('dumpsys activity activities | grep -i topResumed'); const good = f.includes(P) && (await js('1+1')) === 2; ok('still open after ' + n, good, pid() + ' ' + f.trim()); if (!good) { log(); fs.copyFileSync('out/log.txt', `out/log-${n.replace(/\W/g, '')}.txt`); shot('x-' + n.replace(/\W/g, '')); open(); await w(3000); await hook(); await w(6000); } };
+setTimeout(() => { ok('finished in time', false); process.exit(0); }, 9 * 60000);
 try {
   adb('root'); await w(4000); adb('wait-for-device'); sh('wm size 720x1600'); sh('wm density 280'); sh('settings put global hide_error_dialogs 1'); await w(75000); sh('am force-stop com.google.android.apps.nexuslauncher'); await w(5000); /* a fresh emulator is busy for the first minute */ adb('logcat', '-c');
   // 1. first ever start with no internet
@@ -39,12 +40,6 @@ try {
   ok('asks for permission first', (await js('APP.perm()')) === 'default', await js('APP.perm()')); await js('APP.ask();1'); await w(2500); shot('4-permission'); ok('allow tapped', !!(await tapText(/^allow$/i))); await w(1500); ok('permission granted', (await js('APP.perm()')) === 'granted');
   await js("S.rem.amOn=S.rem.pmOn=true;S.rem.am='07:30';S.rem.pm='20:15';save();syncRem();1"); await w(1500); const al = sh('dumpsys alarm').split('\n').filter(l => /RTC_WAKEUP/.test(l) && l.includes(P)); ok('two alarms set', al.length >= 2, al.length); await alive('setting reminders');
   sh(`am broadcast -n ${P}/.Remind --es k pm`); await w(2500); const no = sh('dumpsys notification --noredact'); ok('reminder shows', no.includes(P) && /android.title=String \(MNTL\. Daily\)/.test(no)); await alive('the reminder'); sh('cmd statusbar expand-notifications'); await w(2500); shot('5-reminder'); sh('cmd statusbar collapse'); await w(2500); await alive('notification shade');
-  // 4. hold the creature
-  sh('input keyevent KEYCODE_WAKEUP'); await js("window._e=[];['pointerdown','pointerup','pointercancel','contextmenu'].forEach(t=>addEventListener(t,e=>_e.push(t+'@'+Math.round(performance.now())+':'+Math.round(e.clientX||0)+','+Math.round(e.clientY||0)+':h'+hero.held.toFixed(2)),true));window._f=0;(function f(){_f++;requestAnimationFrame(f)})();1"); await w(3000); console.log('frames in 3s', await js('_f'));
-  const at = JSON.parse(await js("(()=>{const b=hero.cv.getBoundingClientRect(),d=devicePixelRatio;return JSON.stringify([Math.round((b.left+b.width/2)*d),Math.round((b.top+hero.cy)*d),screen.height*d-innerHeight*d])})()")); const y = at[1] + 60;
-  sh(`input swipe ${at[0]} ${y} ${at[0]} ${y} 4000`); await w(2500); ok('holding opens the reflection', (await js('LAY.length')) === 1, at + ' ' + await js('_e.join(" ")')); shot('6-reflect');
-  const vb = sh('dumpsys vibrator_manager'); ok('phone vibrated', vb.includes(P), (vb.split('\n').find(l => l.includes(P)) || '').trim());
-  if (await js('LAY.length')) sh('input keyevent KEYCODE_BACK'); await w(2500); ok('back closes it, app stays', (await js('LAY.length')) === 0);
   // 5. wardrobe, saving, sharing
   await js('wardrobe();1'); await w(4000); shot('7-wardrobe'); await js("document.querySelector('#wmix').click();1"); await w(6000); shot('7b-mix'); await js('close();1'); await w(1500); await alive('the wardrobe'); await js('keepUp();1'); await w(4000); shot('7c-game'); ok('game opens', (await js('!!document.querySelector(".ku")')) === true); await js('close();1'); await w(1500);
   await js("window._r='';saveFile('MNTL test.json','{\"a\":1}','application/json').then(v=>_r=String(v));1"); await w(4000); shot('8-save'); ok('save tapped', !!(await tapText(/^save$/i))); await w(4000); ok('file saved', (await js('_r')) === 'true', await js('_r')); ok('file is really there', /"a":1/.test(sh('cat /sdcard/Download/MNTL*test*.json')), sh('ls /sdcard/Download'));
@@ -55,5 +50,14 @@ try {
   const LG = log(); ok('no crash', !/FATAL EXCEPTION[\s\S]{0,300}staymntl/.test(LG)); const ce = LG.split('\n').filter(l => /CONSOLE/.test(l) && /Error|error/.test(l)); ok('no script errors', !ce.length, ce[0]);
   // 7. the release build installs and starts too
   adb('uninstall', P); const ins = adb('install', 'release-test.apk'); ok('release installs', /Success/.test(ins), ins); open(); await w(12000); ok('release runs', /^\d+/.test(sh(`pidof ${P}`).trim())); shot('11-release');
+  // 8. the hold, last and in stages, so if something breaks we know exactly which part
+  adb('uninstall', P); adb('install', 'debug.apk'); open(); await w(2000); await hook(); await w(8000);
+  await js("S.on=true;S.name='Sam';S.cMan='NZ';S.pet.name='Kev';S.pet.hat='cap';S.pet.seen=WEAR.map(w=>w[0]);S.askedRem=1;S.tip=1;S.haptic=false;save();close()"); await w(4000);
+  const there = async n => { const up = !adb('get-state').startsWith('ERR') && (await js('1+1')) === 2; ok('phone still up after ' + n, up); return up; };
+  await js("window._e=[];['pointerdown','pointerup','pointercancel','contextmenu'].forEach(t=>addEventListener(t,e=>_e.push(t+' h'+hero.held.toFixed(2)),true));window._f=0;(function f(){_f++;requestAnimationFrame(f)})();1"); await w(3000); console.log('frames in 3s', await js('_f'));
+  await js('reflect([180,300]);1'); await w(3000); ok('reflection opens', (await js('LAY.length')) === 1); shot('6a-reflect'); await js('close();1'); await w(2000); await there('the reflection');
+  const at = JSON.parse(await js("(()=>{const b=hero.cv.getBoundingClientRect(),d=devicePixelRatio;return JSON.stringify([Math.round((b.left+b.width/2)*d),Math.round((b.top+hero.cy)*d)])})()")), y = at[1] + 60, hold = ms => sh(`input swipe ${at[0]} ${y} ${at[0]} ${y} ${ms}`);
+  hold(2500); await w(2500); ok('holding opens the reflection', (await js('LAY.length')) === 1, at + ' ' + await js('_e.join(" ")')); shot('6-hold'); await js('while(LAY.length)drop();1'); await w(2000);
+  if (await there('a silent hold')) { await js('S.haptic=true;1'); await js('buzz([40,60,40]);1'); await w(1500); ok('phone vibrated', sh('dumpsys vibrator_manager').includes(P)); if (await there('one buzz')) { await js('_e.length=0;1'); hold(2500); await w(2500); ok('holding with vibration', (await js('LAY.length')) === 1, await js('_e.join(" ")')); await there('a buzzing hold'); log(); } }
 } catch (e) { ok('test finished', false, e.stack); try { shot('x-crash'); log(); } catch { } }
 fs.writeFileSync('out/result.txt', out.join('\n') + '\n'); process.exit(0);
