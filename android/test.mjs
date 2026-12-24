@@ -33,7 +33,7 @@ try {
   ok('no "free / no ads" wording', !/no ads|paywall/i.test(await js('document.body.innerText')));
   // 2. online
   sh(`am force-stop ${P}`); sh('cmd connectivity airplane-mode disable'); await w(9000); open(); await hook(); await w(9000);
-  ok('online start', (await js('typeof WEAR')) === 'object', await js('location.href')); ok('runs as the Android app', (await js('!!APP && standalone()')) === true); console.log(await js('navigator.userAgent')); shot('2-welcome');
+  ok('online start', (await js('typeof WEAR')) === 'object', await js('location.href')); ok('runs as the Android app', (await js('!!APP && standalone()')) === true); ok('browser version', true, await js('navigator.userAgent.match(/Chrome\\/[\\d.]+/)[0]')); shot('2-welcome');
   await js("S.on=true;S.name='Sam';S.cMan='NZ';S.pet.name='Kev';S.pet.hat='cap';S.pet.top='hoodie';S.pet.seen=WEAR.map(w=>w[0]);S.askedRem=1;S.tip=1;save();close()"); await w(5000); shot('3-today');
   ok('3D creature drawing', (await js('!GL3.off')) === true); ok('no install card', !(await js('document.body.innerText')).includes('home screen'));
   // 3. notifications
@@ -55,6 +55,12 @@ try {
   await js("S.on=true;S.name='Sam';S.cMan='NZ';S.pet.name='Kev';S.pet.hat='cap';S.pet.seen=WEAR.map(w=>w[0]);S.askedRem=1;S.tip=1;S.haptic=false;save();close()"); await w(4000);
   const there = async n => { const up = !adb('get-state').startsWith('ERR') && (await js('1+1')) === 2; ok('phone still up after ' + n, up); return up; };
   await js("window._e=[];['pointerdown','pointerup','pointercancel','contextmenu'].forEach(t=>addEventListener(t,e=>_e.push(t+' h'+hero.held.toFixed(2)),true));window._f=0;(function f(){_f++;requestAnimationFrame(f)})();1"); await w(3000); console.log('frames in 3s', await js('_f'));
+  const piece = async (n, code) => { await js(code + ';1'); await w(2500); const up = await there(n); if (up) { shot('p-' + n.replace(/\W/g, '')); await js('while(LAY.length)drop();1'); await w(900); } return up; };
+  if (!(await piece('an empty screen', "layer('<div class=\"flow\"><div class=\"stage\"><div class=\"s\"><h1>Hello</h1></div></div></div>',{cls:'full'})"))) throw new Error('stopped');
+  if (!(await piece('the bloom opening', "layer('<div class=\"flow\"><div class=\"stage\"><div class=\"s\"><h1>Hello</h1></div></div></div>',{cls:'full',at:[180,300]})"))) throw new Error('stopped');
+  if (!(await piece('the slider', "layer('<div class=\"flow\"><div class=\"stage\"><div class=\"s mood\"><input type=\"range\" min=\"0\" max=\"4\" step=\"0.01\" value=\"2\"></div></div></div>',{cls:'full'})"))) throw new Error('stopped');
+  if (!(await piece('the chips', "layer('<div class=\"flow\"><div class=\"stage\"><div class=\"s mood\"><fieldset class=\"chips\">'+FEELS.map(f=>'<button class=\"chip\">'+f+'</button>').join('')+'</fieldset></div></div></div>',{cls:'full'})"))) throw new Error('stopped');
+  if (!(await piece('the creature', "(()=>{const L=layer('<div class=\"flow\"><div class=\"stage\"><div class=\"s mood\"><canvas id=\"md\"></canvas></div></div></div>',{cls:'full',gone:()=>D.kill()});const D=new Dot($('#md',L),{r:.27,cy:.6,live:1});})()"))) throw new Error('stopped');
   await js('reflect([180,300]);1'); await w(3000); ok('reflection opens', (await js('LAY.length')) === 1); shot('6a-reflect'); await js('close();1'); await w(2000); await there('the reflection');
   const at = JSON.parse(await js("(()=>{const b=hero.cv.getBoundingClientRect(),d=devicePixelRatio;return JSON.stringify([Math.round((b.left+b.width/2)*d),Math.round((b.top+hero.cy)*d)])})()")), y = at[1] + 60, hold = ms => sh(`input swipe ${at[0]} ${y} ${at[0]} ${y} ${ms}`);
   hold(2500); await w(2500); ok('holding opens the reflection', (await js('LAY.length')) === 1, at + ' ' + await js('_e.join(" ")')); shot('6-hold'); await js('while(LAY.length)drop();1'); await w(2000);
