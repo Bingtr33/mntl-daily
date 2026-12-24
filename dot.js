@@ -34,7 +34,7 @@ class Dot {
     this.cv = cv; this.o = o; this.c = cv.getContext('2d');
     this.b = { ...BODY[2], f: [...BODY[2].f] }; this.to = BODY[2]; this.m = 2;
     this.scale = this.scaleTo = 1; this.ease = .08; this.held = 0; this.down = false; this.px = this.py = this.tx = this.ty = 0;
-    this.t = Math.random() * 9; this.last = 0; this.dead = false; this.rip = [];
+    this.t = Math.random() * 9; this.last = 0; this.dead = false;
     this.sq = this.sv = this.glow = this.flash = 0; this.lx = this.ly = this.gx = this.gy = 0; this.next = 3 + Math.random() * 3; this.hopv = this.hopy = 0; this.hatv = this.haty = this.rot = this.rotv = 0;
     this.blinkIn = 1 + Math.random() * 3; this.blink = 0; this.joy = 0; this.daze = 0; this.idle = 0; this.stroke = 0; this.wave = 0; this.hb = 0;
     this.ro = new ResizeObserver(() => this.size()); this.ro.observe(cv);
@@ -54,7 +54,7 @@ class Dot {
   dressed() { this.idle = 0; this.haty = -.5; this.hatv = 0; this.joy = 1.8; this.hop(.09); this.wave = 1.4; this.kick(); }
   shy() { this.rotv += .06; this.blink = 1; this.gx = -.8; this.next = 1.4; this.kick(); }
   dizzy() { this.idle = 0; this.daze = 2.4; this.poke(3); this.hop(.1); tone('pop'); buzz([20, 30, 20, 30, 20, 30, 30]); }
-  press(x, y) { this.down = true; this.idle = 0; this.px = x; this.py = y; this.x0 = x; this.y0 = y; this.far = 0; this.stroke = 0; this.hb = 0; this.rip.push(0); this.kick(); }
+  press(x, y) { this.down = true; this.idle = 0; this.px = x; this.py = y; this.x0 = x; this.y0 = y; this.far = 0; this.stroke = 0; this.hb = 0; this.kick(); }
   drag(x, y) { this.far += Math.hypot(x - this.px, y - this.py); this.px = x; this.py = y; if (this.far > 90 && this.o.pat !== false && !this.stroke) this.stroke = 1; }
   lift() { if (!this.down) return; this.down = false; this.sv += .012; this.poke(1.4); if (this.stroke) this.joy = 1.4; this.stroke = 0; }
   kick() { if (!this.raf && !this.dead) { if (!this.busy) this.last = 0; this.raf = requestAnimationFrame(t => this.step(t)); } }
@@ -65,7 +65,7 @@ class Dot {
     this.t += dt * this.b.sp; this.scale += (this.scaleTo - this.scale) * this.ease * f; this.idle += dt;
     /* holding: it swells, lights up and trembles, and the phone hums along */
     if (this.o.hold && this.down && !this.stroke) {
-      const D = this.o.dur || .95; this.held = Math.min(1, this.held + dt / D); this.hb -= dt; if (this.hb <= 0) { buzz(Math.round(8 + this.held * 20)); this.hb = D > 3 ? .6 - .35 * this.held : .15 - .08 * this.held; }
+      const D = this.o.dur || .95; this.held = Math.min(1, this.held + Math.min(.25, dtRaw / 1000) / D); /* real time, so slow phones don't have to hold longer */ this.hb -= dt; if (this.hb <= 0) { buzz(Math.round(8 + this.held * 20)); this.hb = D > 3 ? .6 - .35 * this.held : .15 - .08 * this.held; }
       if (this.held === 1 && !this.fired) { this.fired = true; this.down = false; this.flash = 1; this.joy = 2; this.hop(.12); const b = this.cv.getBoundingClientRect(); bloom(b.left + b.width / 2, b.top + (this.cy || b.height / 2)); buzz([35, 40, 60]); this.o.hold(); }
     } else if (this.held) this.held = Math.max(0, this.held - dt * 2.6);
     if (this.stroke) { this.hb -= dt; if (this.hb <= 0) { buzz(7); this.hb = .09; } this.joy = .5; }
@@ -77,7 +77,7 @@ class Dot {
     let wx = LOOK.x, wy = LOOK.y; if (this.down) { wx = clamp(this.px / this.R, -1, 1); wy = clamp(this.py / this.R, -1, 1); } else { this.next -= dt; if (this.next < 0) { this.next = 2 + Math.random() * 4; const r = Math.random(); if (r < .55) { this.gx = (Math.random() - .5) * 1.5; this.gy = (Math.random() - .5) * .8; } else { this.gx = this.gy = 0; } if (this.o.alive && r > .8 && this.m > 1) this.hop(.05); if (this.o.alive && r > .9 && this.stage > 1) this.wave = 1.1; } wx = clamp(wx + this.gx, -1, 1); wy = clamp(wy + this.gy, -1, 1); }
     this.lx += (wx - this.lx) * .09 * f; this.ly += (wy - this.ly) * .09 * f; this.glow += ((this.down ? 1 : 0) - this.glow) * .1 * f;
     this.blinkIn -= dt; if (this.blinkIn < 0) { this.blink = 1; this.blinkIn = Math.random() < .18 ? .22 : 1.8 + Math.random() * 3.6; } this.blink = Math.max(0, this.blink - dt * 6.5);
-    const k = this.down ? .08 : 0; this.tx += (this.px * k - this.tx) * .12 * f; this.ty += (this.py * k - this.ty) * .12 * f; this.rip = this.rip.map(v => v + dt * 1.1).filter(v => v < 1);
+    const k = this.down ? .08 : 0; this.tx += (this.px * k - this.tx) * .12 * f; this.ty += (this.py * k - this.ty) * .12 * f;
     this.draw();
     /* a hop or poke during this step may already have asked for the next frame: never run two loops */
     if (!this.raf && !this.o.still && (!RM.matches || this.down || this.held || this.flash || Math.abs(this.scale - this.scaleTo) > .002)) this.raf = requestAnimationFrame(t => this.step(t)); this.busy = false;
@@ -99,7 +99,6 @@ class Dot {
     const fit = W.hat ? [...(FIT[W.hat] || [0, 1, 0])] : [0, 1, 0], tee = W.top === 'tee'; if (W.top) { fit[0] += fit[2] * .55; fit[2] *= .3; } const yaw = clamp(this.lx + (this.daze ? Math.sin(t * 7) : 0), -1, 1), pitch = clamp(this.ly, -1, 1);
     if (o.glow !== false) { const gr = Math.min(w / 2, cy, h - cy + R * .35), G = c.createRadialGradient(w / 2, cy, R * .5, w / 2, cy, Math.max(R * 1.05, Math.min(gr, R * (1.75 + lit * .6)))), k = ((skin === 2 || skin === 6 ? .1 : .19) * b.li + this.glow * .08) * (1 - this.wash * .85) + lit * .34; G.addColorStop(0, `rgba(255,${90 + lit * 60 | 0},${31 + lit * 40 | 0},${k})`); G.addColorStop(1, 'rgba(255,90,31,0)'); c.fillStyle = G; c.fillRect(0, 0, w, h); }
     if (o.shadow !== false) { c.fillStyle = o.shadow || 'rgba(0,0,0,.3)'; c.beginPath(); c.ellipse(w / 2, mid + R * 1.17, R * .74 * sx * clamp(1 - hop * 1.6, .4, 1.1), R * .075, 0, 0, 7); c.fill(); }
-    this.rip.forEach(v => { c.strokeStyle = '#FF5A1F'; c.globalAlpha = (1 - v) * .35; c.lineWidth = 2; c.beginPath(); c.arc(cx, cy, R * s * (1.02 + v * .5), 0, 7); c.stroke(); c.globalAlpha = 1; });
     /* limbs grow in with each stage */
     const L = [], ox = (cx - w / 2) / R, oy = (cy - h / 2) / R, st = this.stage, sway = Math.sin(t * 2.2) * .02; if (st > 0) { const fr = .15 + Math.min(st, 4) * .012; L.push([ox - .37 * sx, oy + .9 * sy + Math.max(0, hop) * .35, -.22, fr], [ox + .37 * sx, oy + .9 * sy + Math.max(0, hop) * .35, -.22, fr]); }
     if (st > 1) { const wv = this.wave > 0 ? Math.sin(this.wave * 16) * .10 : 0, up = clamp(Math.max(this.joy > .9 ? 1 : 0, he), 0, 1), dr = this.wash * .16; if (W.top) { const ax = tee ? 1.1 : 1.24, ay = tee ? .5 : .6; L.push([ox - ax * sx, oy + ay * sy, -.24, tee ? .135 : .12], [ox + ax * sx, oy + ay * sy, -.24, tee ? .135 : .12]); } else L.push([ox - (.99 + up * .05) * sx, oy + (.24 - up * .52 + dr + sway) * sy, -.26, .145], [ox + (.99 + up * .05 + (this.wave > 0 ? .08 : 0)) * sx, oy + (.24 - Math.max(up * .52, this.wave > 0 ? .62 : 0) + dr - sway + wv) * sy, -.26, .145]); }

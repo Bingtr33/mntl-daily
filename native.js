@@ -6,7 +6,7 @@ const APP = window.MNTLApp && typeof MNTLApp.version === 'function' ? {
   note: (title, body) => MNTLApp.note(title, body),
   settings: () => MNTLApp.settings(),
   buzz: p => MNTLApp.buzz([].concat(p).join()),
-  bar: c => MNTLApp.bar(c),
+  bar: (top, bottom) => MNTLApp.bar(top, bottom),
   save: async (name, blob, type, share) => {
     const b64 = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1] || ''); r.onerror = no; r.readAsDataURL(blob); });
     return new Promise(ok => { window.__saved = v => ok(!!v); MNTLApp.save(name, type, b64, !!share); });

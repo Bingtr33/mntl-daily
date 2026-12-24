@@ -607,7 +607,8 @@ document.addEventListener('click', e => { const el = e.target.closest('[data-a]'
 document.addEventListener('change', e => { if (e.target.id === 'hc') { S.cMan = e.target.value === guess() ? '' : e.target.value; save(); close(() => A.help()); } });
 function theme() { const r = document.documentElement; S.theme === 'auto' ? r.removeAttribute('data-theme') : r.dataset.theme = S.theme; const bg = getComputedStyle(r).getPropertyValue('--bg').trim(); const m = $('meta[name=theme-color]'); m && (m.content = bg); paintBar(); }
 /* Android app: the bars at the top and bottom of the phone match whatever's on screen. */
-function paintBar() { if (!APP) return; const L = LAY[LAY.length - 1], full = L && L.classList.contains('full'); APP.bar(full && L.classList.contains('hot') ? OR : full && L.classList.contains('ink') ? INK : getComputedStyle(document.documentElement).getPropertyValue('--bg').trim()); }
+function paintBar() { if (!APP) return; const L = LAY[LAY.length - 1], full = L && L.classList.contains('full'); bg = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim(), c = full && L.classList.contains('hot') ? OR : full && L.classList.contains('ink') ? INK : bg;
+  const dim = '#' + [1, 3, 5].map(i => Math.round(parseInt(bg.slice(i, i + 2), 16) * .45 + 3).toString(16).padStart(2, '0')).join(''); APP.bar(L && !full ? dim : c, c); }
 const TABS = ['today', 'journal', 'progress', 'toolkit'], tab = () => { const h = location.hash.slice(1); return V[h] ? h : 'today'; };
 let lastTab;
 let lastPts = null, FLY = null, JUST = null;
