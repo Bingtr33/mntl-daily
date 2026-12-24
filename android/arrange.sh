@@ -4,7 +4,7 @@ set -e
 B=build-app; rm -rf $B; M=$B/src/main; J=$M/java/com/staymntl/daily; R=$M/res
 mkdir -p $J $M/assets/web $R/values $R/values-night $R/xml $R/drawable-nodpi $R/mipmap-anydpi-v26
 cp build.gradle settings.gradle $B; cp AndroidManifest.xml $M; cp Main.java Remind.java Shared.java $J
-cp ../index.html ../app.css ../native.js ../content.js ../dot3d.js ../dot.js ../play.js ../ai.js ../pet.js ../app.js ../sw.js ../manifest.webmanifest ../*.webp ../*.woff2 ../*.png $M/assets/web
+cp ../index.html ../app.css ../native.js ../content.js ../dot3d.js ../dot.js ../play.js ../ai.js ../pet.js ../app.js ../sw.js ../manifest.webmanifest ../fit-*.webp ../fit-edges.bin ../*.woff2 ../*.png $M/assets/web
 cp ../icon-maskable.png $R/drawable-nodpi/icon_full.png; cp ../badge.png $R/drawable-nodpi/ic_note.png
 style() { cat > $R/$1/style.xml <<X
 <?xml version="1.0" encoding="utf-8"?>

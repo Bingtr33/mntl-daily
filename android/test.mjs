@@ -4,7 +4,7 @@ import fs from 'node:fs';
 const adb = (...a) => { try { return x('adb', a, { encoding: 'utf8', maxBuffer: 1 << 27, stdio: ['ignore', 'pipe', 'pipe'] }); } catch (e) { return 'ERR ' + (e.stderr || e.message); } };
 const sh = c => adb('shell', c), w = ms => new Promise(r => setTimeout(r, ms)), P = 'com.staymntl.daily', out = [];
 const ok = (n, v, i = '') => { const l = `${v ? 'PASS' : 'FAIL'} ${n} ${String(i).slice(0, 300)}`; out.push(l); console.log(l); };
-const shot = n => fs.writeFileSync(`out/${n}.png`, x('adb', ['exec-out', 'screencap', '-p'], { maxBuffer: 1 << 27 }));
+const shot = n => { try { fs.writeFileSync(`out/${n}.png`, x('adb', ['exec-out', 'screencap', '-p'], { maxBuffer: 1 << 27 })); } catch (e) { console.log('no picture', n); } };
 let ws, id = 0; const wait = new Map();
 async function hook() {
   for (let i = 0; i < 40; i++) {
@@ -25,7 +25,7 @@ const pid = () => sh(`pidof ${P}`).trim();
 const log = n => { const L = adb('logcat', '-d'); fs.writeFileSync('out/log.txt', L.split('\n').filter(l => /chromium|staymntl|AndroidRuntime|MNTL|DEBUG|libc|lowmemory|am_kill|am_proc_died|ActivityManager|cr_|WebView/.test(l)).slice(-1500).join('\n')); return L; };
 const alive = async n => { const f = sh('dumpsys activity activities | grep -i topResumed'); const good = f.includes(P) && (await js('1+1')) === 2; ok('still open after ' + n, good, pid() + ' ' + f.trim()); if (!good) { log(); fs.copyFileSync('out/log.txt', `out/log-${n.replace(/\W/g, '')}.txt`); shot('x-' + n.replace(/\W/g, '')); open(); await w(3000); await hook(); await w(6000); } };
 try {
-  adb('root'); await w(4000); adb('wait-for-device'); sh('settings put global hide_error_dialogs 1'); await w(75000); sh('am force-stop com.google.android.apps.nexuslauncher'); await w(5000); /* a fresh emulator is busy for the first minute */ adb('logcat', '-c');
+  adb('root'); await w(4000); adb('wait-for-device'); sh('wm size 720x1600'); sh('wm density 280'); sh('settings put global hide_error_dialogs 1'); await w(75000); sh('am force-stop com.google.android.apps.nexuslauncher'); await w(5000); /* a fresh emulator is busy for the first minute */ adb('logcat', '-c');
   // 1. first ever start with no internet
   sh('cmd connectivity airplane-mode enable'); await w(3000); open(); await hook(); await w(9000);
   ok('first start works offline', /MOVE NOW/i.test(await js('document.body.innerText')) && (await js('typeof WEAR')) === 'object', await js('document.querySelector(".layer h1")?.innerText')); shot('1-offline');
@@ -40,12 +40,13 @@ try {
   await js("S.rem.amOn=S.rem.pmOn=true;S.rem.am='07:30';S.rem.pm='20:15';save();syncRem();1"); await w(1500); const al = sh('dumpsys alarm').split('\n').filter(l => /RTC_WAKEUP/.test(l) && l.includes(P)); ok('two alarms set', al.length >= 2, al.length); await alive('setting reminders');
   sh(`am broadcast -n ${P}/.Remind --es k pm`); await w(2500); const no = sh('dumpsys notification --noredact'); ok('reminder shows', no.includes(P) && /android.title=String \(MNTL\. Daily\)/.test(no)); await alive('the reminder'); sh('cmd statusbar expand-notifications'); await w(2500); shot('5-reminder'); sh('cmd statusbar collapse'); await w(2500); await alive('notification shade');
   // 4. hold the creature
-  sh('input keyevent KEYCODE_WAKEUP'); const pos = JSON.parse(await js("(()=>{const b=hero.cv.getBoundingClientRect(),d=devicePixelRatio;return JSON.stringify([Math.round((b.left+b.width/2)*d),Math.round((b.top+hero.cy)*d)])})()")); const bar = 24 * Number(/(\d+)\s*$/.exec(sh('wm density').trim())[1]) / 160; const y = pos[1] + Math.round(bar);
-  sh(`input swipe ${pos[0]} ${y} ${pos[0]} ${y} 2600`); await w(2500); ok('holding opens the reflection', (await js('LAY.length')) === 1, pos); shot('6-reflect');
+  sh('input keyevent KEYCODE_WAKEUP'); await js("window._e=[];['pointerdown','pointerup','pointercancel','contextmenu'].forEach(t=>addEventListener(t,e=>_e.push(t+'@'+Math.round(performance.now())+':'+Math.round(e.clientX||0)+','+Math.round(e.clientY||0)+':h'+hero.held.toFixed(2)),true));window._f=0;(function f(){_f++;requestAnimationFrame(f)})();1"); await w(3000); console.log('frames in 3s', await js('_f'));
+  const at = JSON.parse(await js("(()=>{const b=hero.cv.getBoundingClientRect(),d=devicePixelRatio;return JSON.stringify([Math.round((b.left+b.width/2)*d),Math.round((b.top+hero.cy)*d),screen.height*d-innerHeight*d])})()")); const y = at[1] + 60;
+  sh(`input swipe ${at[0]} ${y} ${at[0]} ${y} 4000`); await w(2500); ok('holding opens the reflection', (await js('LAY.length')) === 1, at + ' ' + await js('_e.join(" ")')); shot('6-reflect');
   const vb = sh('dumpsys vibrator_manager'); ok('phone vibrated', vb.includes(P), (vb.split('\n').find(l => l.includes(P)) || '').trim());
   if (await js('LAY.length')) sh('input keyevent KEYCODE_BACK'); await w(2500); ok('back closes it, app stays', (await js('LAY.length')) === 0);
   // 5. wardrobe, saving, sharing
-  await js('wardrobe();1'); await w(4000); shot('7-wardrobe'); await js('close();1'); await w(1500); await alive('the wardrobe');
+  await js('wardrobe();1'); await w(4000); shot('7-wardrobe'); await js("document.querySelector('#wmix').click();1"); await w(6000); shot('7b-mix'); await js('close();1'); await w(1500); await alive('the wardrobe'); await js('keepUp();1'); await w(4000); shot('7c-game'); ok('game opens', (await js('!!document.querySelector(".ku")')) === true); await js('close();1'); await w(1500);
   await js("window._r='';saveFile('MNTL test.json','{\"a\":1}','application/json').then(v=>_r=String(v));1"); await w(4000); shot('8-save'); ok('save tapped', !!(await tapText(/^save$/i))); await w(4000); ok('file saved', (await js('_r')) === 'true', await js('_r')); ok('file is really there', /"a":1/.test(sh('cat /sdcard/Download/MNTL*test*.json')), sh('ls /sdcard/Download'));
   await js("sharePet();1"); await w(7000); shot('9-share'); ok('share menu opens', /ChooserActivity|ResolverActivity/.test(sh('dumpsys activity activities | grep -i resumed'))); sh('input keyevent KEYCODE_BACK'); await w(2500);
   // 6. entries survive a restart, reminder opens the right place
