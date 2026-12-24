@@ -29,5 +29,8 @@ Anton and Inter are used under the SIL Open Font License.
 ## The creature
 `pet.js` holds how it grows, fades and dresses. `dot.js` is its body, `dot3d.js` draws it. Clothes are `fit-*.webp`, thirteen angles each, turned smoothly in between using `fit-edges.bin`.
 
+## Places and postcards
+`world.js` draws the twelve places, runs the daily walk, and holds the postcard stories (`CARDS`, three per place: the story, then the question). It also has the one-tap mood check, "What lifts you", the widget pictures and automatic backups.
+
 ## Android app
-The `android` folder turns this into an installable app. GitHub builds and tries it on an emulator whenever that folder changes, and leaves an unsigned APK on the `apk-build` branch. It shows the live app, so changes here reach phones without a new APK. The signing key is private: never put it in this repo.
+The `android` folder turns this into an installable app. GitHub builds and tries it on an emulator whenever that folder changes, and leaves an unsigned APK on the `apk-build-b` branch. It shows the live app, so changes here reach phones without a new APK. The signing key is private: never put it in this repo.

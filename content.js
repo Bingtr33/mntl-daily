@@ -242,6 +242,13 @@ const MILES = [
     ['v1k', 'Four figures', 'A thousand points.', 'pts', 1000],
     ['v10k', 'Ten thousand', 'Every one of them was a choice.', 'pts', 10000, 'ring12']
   ]],
+  ['Out there', [
+    ['pc1', 'First postcard', 'Went somewhere. Came back with a story.', 'walks', 1, 'arrow'],
+    ['pc7', 'Seven postcards', 'The fridge is filling up.', 'walks', 7],
+    ['pc12', 'Every road', 'All twelve places, seen.', 'places', 12, 'ring12'],
+    ['pc36', 'Whole collection', 'Every postcard there is.', 'walks', 36],
+    ['ck20', 'Honest', 'Twenty check-ins, whatever the answer was.', 'checks', 20]
+  ]],
   ['Showing up', [
     ['d1', 'First full stop', 'You showed up. Day one.', 'days', 1],
     ['d3', 'Dot dot dot', 'Three days in. To be continued.', 'days', 3],

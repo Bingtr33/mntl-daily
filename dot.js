@@ -77,7 +77,7 @@ class Dot {
   step(now) {
     this.raf = 0; this.busy = true; if (this.dead || !this.cv.isConnected) return this.kill(); const hid = hidden3(this); if (!this.vis || document.hidden || hid === 2) { this.last = 0; return void (this.busy = false); }
     if (hid && (this.odd ^= 1)) { this.raf = requestAnimationFrame(t => this.step(t)); return; }
-    const dtRaw = this.last ? now - this.last : 16, dt = Math.min(.05, dtRaw / 1000), f = dt * 60; this.last = now; if (!hid) GL3.pace(dtRaw, now);
+    const dtRaw = this.last ? now - this.last : 16, dt = Math.min(.05, dtRaw / 1000), f = dt * 60; this.last = now; if (!hid) GL3.pace(dtRaw, now); if (this.o.back) this.o.back(this);
     for (const k in this.to) if (k !== 'f') this.b[k] += (this.to[k] - this.b[k]) * .07 * f; this.to.f.forEach((v, i) => this.b.f[i] += (v - this.b.f[i]) * .1 * f);
     this.t += dt * this.b.sp; this.scale += (this.scaleTo - this.scale) * this.ease * f; this.idle += dt;
     /* holding: it swells, lights up and trembles, and the phone hums along */

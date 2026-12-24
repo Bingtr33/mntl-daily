@@ -69,7 +69,7 @@ async function loadSheet(id, s) {
     if (gl) { EDGE ||= fetch('fit-edges.bin').then(r => r.arrayBuffer()); const n = FRAMES * ROWS * 4, src = new Uint8Array(await EDGE, WEAR.findIndex(w => w[0] === id) * n, n), t = new Uint8Array(n); for (let f = 0; f < FRAMES; f++) for (let r = 0; r < ROWS; r++) for (let k = 0; k < 4; k++) t[(r * FRAMES + f) * 4 + k] = src[(f * ROWS + r) * 4 + k]; s.e = GLW.tex(t, FRAMES, ROWS, 1); }
     const rows = im.height / im.width > .6 ? 4 : 2, N = rows === 4 ? 13 : 7, w = im.width / 4, h = im.height / rows; s.n = N;
     for (let i = 0; i < N; i++) { const x = i % 4 * w, y = (i >> 2) * h; let b; if (im.close) b = await createImageBitmap(im, x, y, w, h); else { b = document.createElement('canvas'); b.width = w; b.height = h; b.getContext('2d').drawImage(im, -x, -y); } if (gl) { s.f.push(GLW.tex(b)); b.close && b.close(); } else s.f.push(b); await rest(); }
-    im.close && im.close(); s.gl = gl; s.at = performance.now(); s.ok = true; if (RM.matches) DOTS.forEach(d => d.draw());
+    im.close && im.close(); s.gl = gl; s.at = performance.now(); s.ok = true; if (RM.matches) { s.at = -1e4; DOTS.forEach(d => d.draw()); }
     const all = Object.keys(SHEETS); if (all.length > 7) { const k = all.find(k => k !== id && !Object.values(S.pet).includes(k) && SHEETS[k].ok && !SHEETS[k].prop); if (k) { const o = SHEETS[k]; o.f.forEach(b => o.gl ? GLW.g.deleteTexture(b) : b.close && b.close()); delete SHEETS[k]; } }
   } catch (e) { EDGE = null; setTimeout(() => delete SHEETS[id], 4000); }
 }
@@ -82,7 +82,7 @@ function dress(c, w, h, q, L) {
   if (gl) c.drawImage(GLW.cv, 0, 0, GLW.W, GLW.H, 0, 0, w, h);
 }
 /* ---------- Things it holds, stands on, or that tag along ---------- */
-function propOf(n) { let s = SHEETS['@' + n]; if (!s) { s = SHEETS['@' + n] = { ok: false, prop: 1 }; (async () => { try { if (window.createImageBitmap) s.im = await createImageBitmap(await (await fetch(`fit-${n}.webp`)).blob()); else { s.im = new Image(); s.im.src = `fit-${n}.webp`; await s.im.decode(); } s.at = performance.now(); s.ok = true; if (RM.matches) DOTS.forEach(d => d.draw()); } catch { setTimeout(() => delete SHEETS['@' + n], 4000); } })(); } return s.ok ? s : null; }
+function propOf(n) { let s = SHEETS['@' + n]; if (!s) { s = SHEETS['@' + n] = { ok: false, prop: 1 }; (async () => { try { if (window.createImageBitmap) s.im = await createImageBitmap(await (await fetch(`fit-${n}.webp`)).blob()); else { s.im = new Image(); s.im.src = `fit-${n}.webp`; await s.im.decode(); } s.at = performance.now(); s.ok = true; if (RM.matches) { s.at = -1e4; DOTS.forEach(d => d.draw()); } } catch { setTimeout(() => delete SHEETS['@' + n], 4000); } })(); } return s.ok ? s : null; }
 /* Draws one, u px per unit, centred at x, y. ax, ay: which point of the picture sits there. */
 function prop(c, n, x, y, u, rot = 0, ax = 0, ay = 0, skew = 0) { const s = propOf(n); if (!s) return; c.save(); c.translate(x, y); c.rotate(rot); if (skew) c.transform(1, skew, 0, 1, 0, 0); c.imageSmoothingQuality = 'high'; c.globalAlpha = Math.min(1, (performance.now() - s.at) / 180); c.drawImage(s.im, (-1.1 - ax) * u, (-1.1 - ay) * u, 2.2 * u, 2.2 * u); c.restore(); }
 /* e: {cx, cy, R, sx, sy, hand: [x, y], feet: [[x, y], [x, y]], ground} */

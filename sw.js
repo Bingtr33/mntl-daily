@@ -1,7 +1,7 @@
 /* Makes the app open offline, and sends reminders where the phone allows it.
    When you change any file, bump V so everyone gets the new version. */
-const V = 'mntl-daily-7', FIT = 'mntl-fit-1';
-const FILES = ['index.html', 'app.css', 'native.js', 'content.js', 'dot3d.js', 'dot.js', 'play.js', 'ai.js', 'pet.js', 'app.js', 'fit-thumbs.webp', 'fit-edges.bin', 'anton.woff2', 'inter-400.woff2', 'inter-600.woff2', 'inter-700.woff2', 'icon-192.png', 'badge.png', 'manifest.webmanifest'];
+const V = 'mntl-daily-8', FIT = 'mntl-fit-1';
+const FILES = ['index.html', 'app.css', 'native.js', 'content.js', 'dot3d.js', 'dot.js', 'play.js', 'ai.js', 'pet.js', 'world.js', 'app.js', 'fit-thumbs.webp', 'fit-edges.bin', 'anton.woff2', 'inter-400.woff2', 'inter-600.woff2', 'inter-700.woff2', 'icon-192.png', 'badge.png', 'manifest.webmanifest'];
 
 /* A new version arrives as one complete set, or not at all. */
 self.addEventListener('install', e => e.waitUntil(caches.open(V).then(c => Promise.all(FILES.map(async f => { const r = await fetch(f + '?v=' + V, { cache: 'reload' }); if (!r.ok) throw new Error(f); await c.put(f, r); }))).then(() => self.skipWaiting())));
