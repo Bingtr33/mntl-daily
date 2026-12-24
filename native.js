@@ -8,6 +8,7 @@ const APP = window.MNTLApp && typeof MNTLApp.version === 'function' ? {
   buzz: p => MNTLApp.buzz([].concat(p).join()),
   bar: (top, bottom) => MNTLApp.bar(top, bottom),
   ...(typeof MNTLApp.widget === 'function' ? { /* 1.2 and later */
+    keepState: s => MNTLApp.keepState(s), state: () => MNTLApp.state(),
     widget: o => MNTLApp.widget(JSON.stringify(o)), widgets: () => MNTLApp.widgets(), pin: () => MNTLApp.pin(), folder: () => MNTLApp.folder(), forget: () => MNTLApp.forget(),
     pickFolder: () => new Promise(ok => { window.__folder = ok; MNTLApp.pickFolder(); }),
     keep: (name, text) => new Promise(ok => { window.__kept = v => ok(!!v); for (let i = 0, n = 5e5; i < text.length || !i; i += n) MNTLApp.keep(name, text.slice(i, i + n), i === 0, i + n >= text.length); })

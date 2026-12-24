@@ -45,12 +45,14 @@ function place() {
   if (/London|Belfast|Jersey|Guernsey|Isle_of_Man/.test(z)) return 'GB'; if (/Dublin/.test(z)) return 'IE'; return 'XX';
 }
 let S = FRESH(), memOnly = false, ver = 0;
-function load() { try { const r = localStorage.getItem(KEY); if (r) { const o = JSON.parse(r), f = FRESH(); S = { ...f, ...o, rem: { ...f.rem, ...o.rem }, pet: { ...f.pet, ...o.pet }, world: { ...f.world, ...o.world } }; if (o.focus && !(o.goals || []).length) S.goals = [{ steady: 'think', brave: 'back', start: 'start', people: 'people', rough: 'rough' }[o.focus]].filter(Boolean); } localStorage.setItem(KEY + '-t', '1'); } catch { memOnly = true; } }
+function load() { try { let r = localStorage.getItem(KEY), o = r ? JSON.parse(r) : null; try { const n = APP && APP.state && APP.state(), p = n && JSON.parse(n); if (p && (p.at || 0) > ((o && o.at) || 0)) o = p; } catch { } /* whichever copy is newer */ if (o) { const f = FRESH(); S = { ...f, ...o, rem: { ...f.rem, ...o.rem }, pet: { ...f.pet, ...o.pet }, world: { ...f.world, ...o.world } }; if (o.focus && !(o.goals || []).length) S.goals = [{ steady: 'think', brave: 'back', start: 'start', people: 'people', rough: 'rough' }[o.focus]].filter(Boolean); } localStorage.setItem(KEY + '-t', '1'); } catch { memOnly = true; } }
 let saving = 0;
 /* Writing waits a moment so typing never stutters, and always happens before the app is hidden or closed. */
 function save() { ver++; if (!saving) saving = setTimeout(flush, 180); }
-function flush() { if (!saving) return; clearTimeout(saving); saving = 0; widgetLater(); autoLater(); try { localStorage.setItem(KEY, JSON.stringify(S)); } catch { if (!memOnly) toast('This browser isn’t letting the app save. Back up from Settings.'); memOnly = true; } }
-addEventListener('pagehide', flush); addEventListener('freeze', flush); document.addEventListener('visibilitychange', () => document.hidden && flush());
+let mT = 0, mJ = ''; function mirror(j) { if (!APP || !APP.keepState) return; mJ = j; if (document.hidden) return sendMirror(); if (!mT) mT = setTimeout(sendMirror, 500); }
+function sendMirror() { clearTimeout(mT); mT = 0; if (mJ) { try { APP.keepState(mJ); } catch { } mJ = ''; } }
+function flush() { if (!saving) return; clearTimeout(saving); saving = 0; widgetLater(); autoLater(); S.at = Date.now(); const j = JSON.stringify(S); mirror(j); try { localStorage.setItem(KEY, j); } catch { if (!memOnly) toast('This browser isn’t letting the app save. Back up from Settings.'); memOnly = true; } }
+addEventListener('pagehide', flush); addEventListener('freeze', flush); document.addEventListener('visibilitychange', () => { if (document.hidden) { flush(); sendMirror(); } else widgetLater(); }); addEventListener('pagehide', sendMirror);
 
 /* Photos, and the few settings the reminder worker needs, live in IndexedDB. */
 let DB; const idb = () => DB ||= new Promise((ok, no) => { const q = indexedDB.open(KEY, 1); q.onupgradeneeded = () => { q.result.createObjectStore('photos'); q.result.createObjectStore('kv'); }; q.onsuccess = () => ok(q.result); q.onerror = () => no(q.error); });
@@ -475,7 +477,7 @@ function recap() {
 }
 
 /* ---------- Reminders ---------- */
-const pinWidget = () => { S.wtip = 1; save(); if (!APP.pin()) return sheet('Add it yourself', `<ol class="how"><li>Hold down on an empty bit of your home screen.</li><li>Tap <b>Widgets</b>.</li><li>Find <b>MNTL. Daily</b> and drag ${esc(pn())} out.</li></ol>`); setTimeout(() => render(true), 4000); };
+const pinWidget = () => { S.wtip = 1; save(); if (!APP.pin()) return sheet('Add it yourself', `<ol class="how"><li>Hold down on an empty bit of your home screen.</li><li>Tap <b>Widgets</b>.</li><li>Find <b>MNTL. Daily</b> and drag ${esc(pn())} out.</li></ol>`); setTimeout(() => { widgetLater(); render(true); }, 4000); };
 const standalone = () => !!APP || matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 const iOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1), droid = /Android/.test(navigator.userAgent);
 const noteState = () => APP ? APP.perm() : Notification.permission;
