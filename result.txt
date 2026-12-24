@@ -1,0 +1,69 @@
+PASS first start works offline MOVE NOW.
+THINK LATER.
+PASS no "free / no ads" wording 
+PASS online start https://bingtr33.github.io/mntl-daily/#today
+PASS runs as the Android app 
+PASS browser version Chrome/113.0.5672.136
+PASS 3D creature drawing 
+PASS no install card 
+PASS asks for permission first default
+PASS allow tapped 
+PASS permission granted 
+PASS two alarms set 2
+PASS still open after setting reminders 6330 topResumedActivity=ActivityRecord{37f7faa u0 com.staymntl.daily/.Main t10}
+PASS reminder shows 
+PASS still open after the reminder 6330 topResumedActivity=ActivityRecord{37f7faa u0 com.staymntl.daily/.Main t10}
+PASS still open after notification shade 6330 topResumedActivity=ActivityRecord{37f7faa u0 com.staymntl.daily/.Main t10}
+PASS still open after the wardrobe 6330 topResumedActivity=ActivityRecord{37f7faa u0 com.staymntl.daily/.Main t10}
+PASS game opens 
+PASS save tapped 
+PASS file saved true
+PASS file is really there MNTL test.json
+
+PASS share menu opens 
+PASS mood logged in one tap 
+PASS postcard arrives 
+PASS still open after the walk 6330 topResumedActivity=ActivityRecord{37f7faa u0 com.staymntl.daily/.Main t10}
+PASS shortcuts are on the icon 
+PASS folder picked 
+PASS backup written by itself Documents true
+PASS backup is really there total 8
+-rw-rw---- 1 u0_a185 media_rw 1304 2026-12-24 23:49 MNTL Daily 2026-12-24 2349 a.json
+
+PASS still open after the folder picker 6330 topResumedActivity=ActivityRecord{37f7faa u0 com.staymntl.daily/.Main t10}
+PASS widget can be added 
+PASS widget is on the home screen 1
+PASS widget pictures handed over total 88
+drwxrwx--x 2 u0_a192 u0_a192  4096 2026-12-24 23:50 .
+drwx------ 8 u0_a192 u0_a192  4096 2026-12-24 23:47 ..
+-rw------- 1 u0_a192 u0_a192  1257 2026-12-24 23:49 state.json
+-rw------- 1 u0_a192 u0_a192 58911 2026-12-24 23:50 widget.json
+
+PASS still open after the widget 6330 topResumedActivity=ActivityRecord{37f7faa u0 com.staymntl.daily/.Main t10}
+PASS widget tap logs a mood [{"id":"my27qysqefl4f","ts":1798156230468,"day":"2026-12-24","m":1}]
+PASS journal survives a restart 
+PASS reminder opens the right screen 1
+PASS no crash 
+PASS no script errors 
+PASS release installs Serving...
+Performing Incremental Install
+Success
+Install command complete in 656 ms
+
+PASS release runs 
+PASS phone still up after an empty screen 
+PASS phone still up after the bloom opening 
+PASS phone still up after the slider 
+PASS phone still up after the chips 
+PASS phone still up after the creature 
+PASS reflection opens 
+PASS phone still up after the reflection 
+PASS holding opens the reflection 361,597 pointerdown h0.00 pointerup h0.00
+PASS phone still up after a silent hold 
+PASS phone vibrated 
+PASS phone still up after one buzz 
+PASS holding with vibration, go 1 md. | 0.0/1/0/0/1 0.0/1/0/0/1 0.0/1/0/0/1 0.0/1/0/0/1 0.0/1/0/0/1 0.0/1/0/0/1 0.0/1/0/0/1 0.0/1/0/0/1 0.0/1/0/0/1 0.0/1/0/0/1 0.0/1/0/0/1 0.0/1/0/0/1 0.0/1/0/0/1 0.0/1/0/0/1 0.0/1/0/0/1 0.0/1/0/0/1 0.0/1/0/0/1 0.0/1/0/0/1 0.0/1/0/0/1 0.0/1/0/0/1 | pointerdown h0.00 pointerup h0.00 | false 
+PASS holding with vibration, go 2 md. | 0.0/1/0/0/1 0.0/1/0/0/1 0.0/1/0/0/1 0.0/1/0/0/1 0.0/1/0/0/1 0.0/1/0/0/1 0.0/1/0/0/1 0.0/1/0/0/1 0.0/1/0/0/1 0.0/1/0/0/1 0.0/1/0/0/1 0.0/1/0/0/1 0.0/1/0/0/1 0.0/1/0/0/1 0.0/1/0/0/1 0.0/1/0/0/1 0.0/1/0/0/1 0.0/1/0/0/1 0.0/1/0/0/1 0.0/1/0/0/1 | pointerdown h0.00 pointerup h0.00 | false 
+PASS holding with vibration, go 3 md. | 0.0/1/0/0/1 0.0/1/0/0/1 0.0/1/0/0/1 0.0/1/0/0/1 0.0/1/0/0/1 0.0/1/0/0/1 0.0/1/0/0/1 0.0/1/0/0/1 0.0/1/0/0/1 0.0/1/0/0/1 0.0/1/0/0/1 0.0/1/0/0/1 0.0/1/0/0/1 0.0/1/0/0/1 0.0/1/0/0/1 0.0/1/0/0/1 0.0/1/0/0/1 0.0/1/0/0/1 0.0/1/0/0/1 0.0/1/0/0/1 | pointerdown h0.00 pointerup h0.00 | false 
+PASS holding with vibration, go 4 md. | 0.0/1/0/0/1 0.0/1/0/0/1 0.0/1/0/0/1 0.0/1/0/0/1 0.0/1/0/0/1 0.0/1/0/0/1 0.0/1/0/0/1 0.0/1/0/0/1 0.0/1/0/0/1 0.0/1/0/0/1 0.0/1/0/0/1 0.0/1/0/0/1 0.0/1/0/0/1 0.0/1/0/0/1 0.0/1/0/0/1 0.0/1/0/0/1 0.0/1/0/0/1 0.0/1/0/0/1 0.0/1/0/0/1 0.0/1/0/0/1 | pointerdown h0.00 pointerup h0.00 | false 
+PASS phone still up after a buzzing hold 
