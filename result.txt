@@ -1,0 +1,38 @@
+PASS first start works offline MOVE NOW.
+THINK LATER.
+PASS no "free / no ads" wording 
+PASS online start https://bingtr33.github.io/mntl-daily/#today
+PASS runs as the Android app 
+PASS browser version Chrome/113.0.5672.136
+PASS 3D creature drawing 
+PASS no install card 
+PASS asks for permission first default
+PASS allow tapped 
+PASS permission granted 
+PASS two alarms set 2
+PASS still open after setting reminders 6565 topResumedActivity=ActivityRecord{c542f85 u0 com.staymntl.daily/.Main t10}
+PASS reminder shows 
+PASS still open after the reminder 6565 topResumedActivity=ActivityRecord{c542f85 u0 com.staymntl.daily/.Main t10}
+PASS still open after notification shade 6565 topResumedActivity=ActivityRecord{c542f85 u0 com.staymntl.daily/.Main t10}
+PASS still open after the wardrobe 6565 topResumedActivity=ActivityRecord{c542f85 u0 com.staymntl.daily/.Main t10}
+PASS game opens 
+PASS save tapped 
+PASS file saved true
+PASS file is really there MNTL test.json
+
+PASS share menu opens 
+PASS journal survives a restart 
+PASS reminder opens the right screen 1
+PASS no crash 
+PASS no script errors 
+PASS release installs Serving...
+Performing Incremental Install
+Success
+Install command complete in 343 ms
+
+PASS release runs 
+PASS phone still up after an empty screen 
+PASS phone still up after the bloom opening 
+FAIL phone still up after the slider 
+FAIL test finished Error: stopped
+    at file:///home/runner/work/mntl-daily/mntl-daily/android/test.mjs:61:218
