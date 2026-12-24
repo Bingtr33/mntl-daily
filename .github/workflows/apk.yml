@@ -17,8 +17,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { api: 34, gpu: swangle_indirect, out: apk-build-b }
-          - { api: 35, gpu: swangle_indirect, out: apk-build-c }
+          - { api: 34, gpu: swangle_indirect, still: true, out: apk-build-b }
+          - { api: 35, gpu: swangle_indirect, still: false, out: apk-build-c }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -51,6 +51,7 @@ jobs:
           target: google_apis
           arch: x86_64
           cores: 3
+          disable-animations: ${{ matrix.still }}
           ram-size: 3072M
           profile: pixel_6
           emulator-options: -no-window -gpu ${{ matrix.gpu }} -noaudio -no-boot-anim -camera-back none
