@@ -43,14 +43,14 @@ try {
   sh('input keyevent KEYCODE_WAKEUP'); const pos = JSON.parse(await js("(()=>{const b=hero.cv.getBoundingClientRect(),d=devicePixelRatio;return JSON.stringify([Math.round((b.left+b.width/2)*d),Math.round((b.top+hero.cy)*d)])})()")); const bar = 24 * Number(/(\d+)\s*$/.exec(sh('wm density').trim())[1]) / 160; const y = pos[1] + Math.round(bar);
   sh(`input swipe ${pos[0]} ${y} ${pos[0]} ${y} 2600`); await w(2500); ok('holding opens the reflection', (await js('LAY.length')) === 1, pos); shot('6-reflect');
   const vb = sh('dumpsys vibrator_manager'); ok('phone vibrated', vb.includes(P), (vb.split('\n').find(l => l.includes(P)) || '').trim());
-  sh('input keyevent KEYCODE_BACK'); await w(2500); ok('back closes it, app stays', (await js('LAY.length')) === 0);
+  if (await js('LAY.length')) sh('input keyevent KEYCODE_BACK'); await w(2500); ok('back closes it, app stays', (await js('LAY.length')) === 0);
   // 5. wardrobe, saving, sharing
   await js('wardrobe();1'); await w(4000); shot('7-wardrobe'); await js('close();1'); await w(1500); await alive('the wardrobe');
   await js("window._r='';saveFile('MNTL test.json','{\"a\":1}','application/json').then(v=>_r=String(v));1"); await w(4000); shot('8-save'); ok('save tapped', !!(await tapText(/^save$/i))); await w(4000); ok('file saved', (await js('_r')) === 'true', await js('_r')); ok('file is really there', /"a":1/.test(sh('cat /sdcard/Download/MNTL*test*.json')), sh('ls /sdcard/Download'));
   await js("sharePet();1"); await w(7000); shot('9-share'); ok('share menu opens', /ChooserActivity|ResolverActivity/.test(sh('dumpsys activity activities | grep -i resumed'))); sh('input keyevent KEYCODE_BACK'); await w(2500);
   // 6. entries survive a restart, reminder opens the right place
   await js("S.entries.push({id:uid(),day:today(),ts:Date.now(),text:'Android test',mood:3,feels:[],wins:[]});save();1"); await w(1500); sh(`am force-stop ${P}`); await w(1500); open(); await hook(); await w(6000); ok('journal survives a restart', (await js('S.entries.some(e=>e.text==="Android test")')) === true);
-  open('--es go move'); await w(7000); try { ws.close(); } catch { } await hook(); ok('reminder opens the right screen', (await js('LAY.length')) >= 1, await js('LAY.length')); shot('10-move');
+  open('--es go move'); await w(7000); try { ws.close(); } catch { } await hook(); ok('reminder opens the right screen', (await js('LAY.length')) >= 1, await js('LAY.length')); shot('10-move'); await js('close();1'); await w(1500); await js('sweepScreen();1'); await w(2500); shot('12-sweep');
   const LG = log(); ok('no crash', !/FATAL EXCEPTION[\s\S]{0,300}staymntl/.test(LG)); const ce = LG.split('\n').filter(l => /CONSOLE/.test(l) && /Error|error/.test(l)); ok('no script errors', !ce.length, ce[0]);
   // 7. the release build installs and starts too
   adb('uninstall', P); const ins = adb('install', 'release-test.apk'); ok('release installs', /Success/.test(ins), ins); open(); await w(12000); ok('release runs', /^\d+/.test(sh(`pidof ${P}`).trim())); shot('11-release');

@@ -216,14 +216,13 @@ public class Main extends Activity {
         }
 
         @JavascriptInterface
-        public void bar(String colour) {
+        public void bar(String top, String bottom) {
             try {
-                int c = Color.parseColor(colour);
-                boolean light = Color.luminance(c) > .4;
+                int a = Color.parseColor(top), b = Color.parseColor(bottom);
                 runOnUiThread(() -> {
-                    getWindow().setStatusBarColor(c);
-                    getWindow().setNavigationBarColor(c);
-                    int f = light ? View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR : 0;
+                    getWindow().setStatusBarColor(a);
+                    getWindow().setNavigationBarColor(b);
+                    int f = (Color.luminance(a) > .3 ? View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR : 0) | (Color.luminance(b) > .3 ? View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR : 0);
                     getWindow().getDecorView().setSystemUiVisibility(f);
                 });
             } catch (IllegalArgumentException ignored) { }
