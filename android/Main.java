@@ -194,6 +194,18 @@ public class Main extends Activity {
     @Override
     public void onRequestPermissionsResult(int code, String[] p, int[] r) { super.onRequestPermissionsResult(code, p, r); if (code == ASK) js("window.__perm&&__perm()"); }
 
+    private static final java.util.concurrent.atomic.AtomicReference<String> latest = new java.util.concurrent.atomic.AtomicReference<>();
+    private static final java.util.concurrent.ExecutorService writer = java.util.concurrent.Executors.newSingleThreadExecutor();
+
+    /** Written whole beside the old one, then swapped in, so there's never a half-saved journal. */
+    private void writeState() {
+        String s = latest.getAndSet(null);
+        if (s == null) return;
+        File n = new File(getFilesDir(), "state.new");
+        try (FileOutputStream o = new FileOutputStream(n)) { o.write(s.getBytes(StandardCharsets.UTF_8)); o.getFD().sync(); } catch (IOException e) { return; }
+        n.renameTo(new File(getFilesDir(), "state.json"));
+    }
+
     /** The folder they picked for backups, or nothing if there isn't one we can still write to. */
     private Uri tree() {
         String t = getSharedPreferences("app", 0).getString("tree", "");
@@ -234,6 +246,20 @@ public class Main extends Activity {
     /** What the app can ask the phone to do. Only MNTL. Daily's own pages are ever loaded here. */
     private class Bridge {
         @JavascriptInterface public String version() { return "2"; }
+
+        /** The journal, written straight to the phone. Web storage can wait a few seconds, which is too long if the app is about to be closed. */
+        @JavascriptInterface public void keepState(String json) { if (latest.getAndSet(json) == null) writer.execute(Main.this::writeState); }
+        @JavascriptInterface
+        public String state() {
+            File f = new File(getFilesDir(), "state.json");
+            if (!f.exists()) return "";
+            try (FileInputStream in = new FileInputStream(f)) {
+                byte[] b = new byte[(int) f.length()];
+                int at = 0;
+                for (int n; at < b.length && (n = in.read(b, at, b.length - at)) > 0; ) at += n;
+                return new String(b, 0, at, StandardCharsets.UTF_8);
+            } catch (IOException e) { return ""; }
+        }
 
         @JavascriptInterface public void widget(String json) { Widget.keep(Main.this, json); }
         @JavascriptInterface public int widgets() { return AppWidgetManager.getInstance(Main.this).getAppWidgetIds(new ComponentName(Main.this, Widget.class)).length; }
